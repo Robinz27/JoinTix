@@ -123,6 +123,79 @@ async function zonesOf(eventIds: string[]) {
   return byEvent;
 }
 
+/** One piece of merchandise on the home page, with the event it's sold at */
+export type MerchShowcaseItem = {
+  id: string;
+  name: string;
+  /** Empty for none: the card shows a plain tile */
+  image: string;
+  /** Baht each */
+  price: number;
+  /** What the options are called (ไซส์, สี) and their names; empty for an item with no options */
+  optionLabel: string;
+  options: string[];
+  soldOut: boolean;
+  event: { title: string; href: string; startsAt: string };
+};
+
+/** How many pieces สินค้าในงาน on the home page shows */
+const SHOWCASE_SIZE = 8;
+
+/**
+ * สินค้าในงาน on the home page: merchandise from events selling now or soon, soonest event first. Taken in turns
+ * (each event's first piece, then each one's second…) so one event with many items doesn't fill the row
+ */
+export async function getMerchShowcase(): Promise<MerchShowcaseItem[]> {
+  "use cache";
+  cacheTag(EVENTS_TAG);
+  cacheLife("minutes");
+  const db = getDb();
+  const rows = await db.select().from(events).where(eq(events.status, "published")).orderBy(asc(events.startsAt));
+  const zones = await zonesOf(rows.map((row) => row.id));
+  // Merchandise is bought with the ticket order, so only events whose sale is open or about to open
+  const open = rows.filter((row) => {
+    const status = saleStatus(row, zones.get(row.id) ?? []);
+    return status !== "closed" && status !== "sold-out";
+  });
+  if (open.length === 0) return [];
+
+  const items = await db
+    .select()
+    .from(merchItems)
+    .where(and(inArray(merchItems.eventId, open.map((row) => row.id)), eq(merchItems.active, true)))
+    .orderBy(asc(merchItems.position), asc(merchItems.createdAt));
+  if (items.length === 0) return [];
+  const variants = await db
+    .select()
+    .from(merchVariants)
+    .where(inArray(merchVariants.itemId, items.map((item) => item.id)))
+    .orderBy(asc(merchVariants.position));
+
+  const byEvent = new Map<string, MerchShowcaseItem[]>();
+  for (const item of items) {
+    const event = open.find((row) => row.id === item.eventId)!;
+    const own = variants.filter((v) => v.itemId === item.id);
+    byEvent.set(item.eventId, [
+      ...(byEvent.get(item.eventId) ?? []),
+      {
+        id: item.id,
+        name: item.name,
+        image: item.image,
+        price: item.price,
+        optionLabel: item.optionLabel,
+        options: own.map((v) => v.option).filter(Boolean),
+        soldOut: own.every((v) => v.sold >= v.capacity),
+        event: { title: event.title, href: `/events/${event.slug}`, startsAt: event.startsAt.toISOString() },
+      },
+    ]);
+  }
+  const lists = open.map((row) => byEvent.get(row.id) ?? []).filter((list) => list.length);
+  const picked: MerchShowcaseItem[] = [];
+  for (let round = 0; picked.length < SHOWCASE_SIZE && lists.some((list) => list.length > round); round++)
+    for (const list of lists) if (list[round] && picked.length < SHOWCASE_SIZE) picked.push(list[round]);
+  return picked;
+}
+
 /** อีเวนต์แนะนำ on the home page: featured events on the site, soonest first */
 export async function getFeaturedEvents(): Promise<EventSummary[]> {
   "use cache";

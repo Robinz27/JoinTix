@@ -40,6 +40,25 @@ export function BannerSkeleton() {
 }
 
 /** One event card, mirrors components/event-card.tsx */
+/** components/merch-card.tsx while สินค้าในงาน loads */
+export function MerchCardSkeleton() {
+  return (
+    <div className="flex h-full flex-col rounded-2xl border border-border bg-card p-2.5 sm:p-3">
+      <Skeleton className="mb-3 aspect-square w-full rounded-xl" />
+      <div className="flex flex-1 flex-col px-0.5">
+        <SkeletonText lineClassName="mb-1 h-4" className="h-3 w-28" />
+        <div className="mb-1 space-y-1.5 py-0.5">
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="h-4 w-1/2" />
+        </div>
+        <SkeletonText lineClassName="mb-1.5 h-5" className="h-4 w-14" />
+        <SkeletonText lineClassName="mb-3 h-4" className="h-3 w-24" />
+        <Skeleton className="mt-auto h-10 w-full rounded-xl" />
+      </div>
+    </div>
+  );
+}
+
 export function EventCardSkeleton() {
   return (
     <div className="flex h-full flex-col rounded-2xl border border-border bg-card p-2.5 sm:p-3">

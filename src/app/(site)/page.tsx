@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { InformationCircleIcon, Leaf01Icon, SparklesIcon } from "@hugeicons/core-free-icons";
+import { InformationCircleIcon, Leaf01Icon, ShoppingBag01Icon, SparklesIcon } from "@hugeicons/core-free-icons";
 import { BannerCarousel } from "@/components/banner-carousel";
 import { DbStatusDot, DbStatusDotFallback } from "@/components/db-status";
 import { DotMatrixLoader } from "@/components/dot-matrix-loader";
@@ -11,8 +11,9 @@ import { SectionHeader } from "@/components/section-header";
 import { TextAnimate, animateSteps } from "@/components/text-animate";
 import { Hint } from "@/components/ui/hint";
 import { BANNERS } from "@/lib/banners";
-import { EventCardSkeleton } from "@/components/skeletons";
-import { getFeaturedEvents } from "@/lib/events";
+import { MerchCard } from "@/components/merch-card";
+import { EventCardSkeleton, MerchCardSkeleton } from "@/components/skeletons";
+import { getFeaturedEvents, getMerchShowcase } from "@/lib/events";
 
 const WELCOME = "ยินดีต้อนรับสู่";
 const SITE_NAME = "JoinTix";
@@ -98,7 +99,48 @@ export default function Home() {
           </Suspense>
         </div>
       </section>
+
+      <Suspense
+        fallback={
+          <MerchSection>
+            {Array.from({ length: 4 }, (_, i) => (
+              <li key={i}>
+                <MerchCardSkeleton />
+              </li>
+            ))}
+          </MerchSection>
+        }
+      >
+        <MerchShowcase />
+      </Suspense>
     </main>
+  );
+}
+
+/** สินค้าในงาน's frame: the title row and the grid, the same as อีเวนต์แนะนำ above it */
+function MerchSection({ children }: { children: React.ReactNode }) {
+  return (
+    <section className="mt-10 flex justify-center px-3 sm:mt-14">
+      <div className="w-full max-w-5xl">
+        <SectionHeader icon={ShoppingBag01Icon} title="สินค้าในงาน" subtitle="Event merch" href="/events" />
+        <ul className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">{children}</ul>
+      </div>
+    </section>
+  );
+}
+
+/** A few pieces from each event on sale (lib/events.ts, cached); no section at all when no event sells any */
+async function MerchShowcase() {
+  const items = await getMerchShowcase();
+  if (items.length === 0) return null;
+  return (
+    <MerchSection>
+      {items.map((item, i) => (
+        <li key={item.id} className="reveal" style={{ "--i": i } as React.CSSProperties}>
+          <MerchCard item={item} />
+        </li>
+      ))}
+    </MerchSection>
   );
 }
 
