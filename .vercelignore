@@ -1,0 +1,8 @@
+# Never upload these with `vercel deploy` from a local machine: secrets, uploaded pictures and slips
+# (they live in Vercel Blob), build output and dependencies (Vercel installs and builds itself)
+.env*
+.vercel
+storage/
+node_modules/
+.next/
+*.tmp.*
