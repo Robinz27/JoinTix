@@ -79,17 +79,27 @@ export function BannerCarousel({ banners }: { banners: Banner[] }) {
                 aria-label={`${i + 1} จาก ${banners.length}`}
                 className="min-w-0 shrink-0 grow-0 basis-full"
               >
-                <Link href={banner.href} className="relative block aspect-[5/2] w-full bg-card" draggable={false}>
-                  <FadeImage
-                    src={banner.src}
-                    alt={banner.title}
-                    fill
-                    sizes="(min-width: 1048px) 1024px, calc(100vw - 24px)"
-                    preload={i === 0}
-                    draggable={false}
-                    className="object-cover select-none"
-                  />
-                </Link>
+                {(() => {
+                  const picture = (
+                    <FadeImage
+                      src={banner.src}
+                      alt={banner.title}
+                      fill
+                      sizes="(min-width: 1048px) 1024px, calc(100vw - 24px)"
+                      preload={i === 0}
+                      draggable={false}
+                      className="object-cover select-none"
+                    />
+                  );
+                  // A banner without a link (หลังบ้าน left it empty) is just a picture, not something to press
+                  return banner.href ? (
+                    <Link href={banner.href} className="relative block aspect-[5/2] w-full bg-card" draggable={false}>
+                      {picture}
+                    </Link>
+                  ) : (
+                    <div className="relative aspect-[5/2] w-full bg-card">{picture}</div>
+                  );
+                })()}
               </div>
             ))}
           </div>

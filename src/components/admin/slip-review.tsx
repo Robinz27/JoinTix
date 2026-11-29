@@ -41,7 +41,7 @@ export function SlipDecision({ paymentId, code, amount }: { paymentId: string; c
               setConfirm(false);
             });
           }}
-          className={`${pillPrimary} flex-1 justify-center whitespace-nowrap ${confirm ? "bg-emerald-600 text-white hover:bg-emerald-700" : ""}`}
+          className={`${pillPrimary} flex-1 justify-center whitespace-nowrap ${confirm ? "bg-emerald-600! text-white! hover:bg-emerald-700!" : ""}`}
         >
           <Icon icon={busy ? Loading03Icon : CheckmarkCircle02Icon} className={`size-4 ${busy ? "animate-spin" : ""}`} />
           {busy ? "กำลังออกบัตร…" : confirm ? `ยืนยัน ได้รับ ${amount} แล้ว` : "อนุมัติ"}

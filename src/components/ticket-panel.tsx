@@ -1,15 +1,15 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { InformationCircleIcon, Loading03Icon, MinusSignIcon, Package01Icon, PlusSignIcon, Ticket02Icon } from "@hugeicons/core-free-icons";
-import { DeliveryPicker } from "@/components/delivery-picker";
+import { DeliveryPicker, EMPTY_PARCEL, toParcels, type ParcelDraft } from "@/components/delivery-picker";
 import { Icon } from "@/components/icon";
 import { startCheckout } from "@/app/actions/orders";
 import { VerifyEmailCode } from "@/components/verify-email-code";
 import { authClient } from "@/lib/auth-client";
-import { EMPTY_ADDRESS, addressProblem, isBuyable, merchLabel, type EventStatus, type ShippingAddress } from "@/lib/event-fields";
+import { isBuyable, merchLabel, parcelsProblem, type EventStatus } from "@/lib/event-fields";
 import type { EventMerch, TicketZone } from "@/lib/events";
 import { isRemote } from "@/lib/poster";
 import { num } from "@/lib/format";
@@ -57,11 +57,16 @@ export function TicketPanel({
   /** How many of each option, by its id */
   const [picks, setPicks] = useState<Record<string, number>>({});
   const [posting, setPosting] = useState(false);
-  const [address, setAddress] = useState<ShippingAddress>(EMPTY_ADDRESS);
+  /** Where to post it: one parcel, or several to different addresses (components/delivery-picker.tsx) */
+  const [parcels, setParcels] = useState<ParcelDraft[]>([EMPTY_PARCEL]);
   const [error, setError] = useState<string>();
   const [buying, startBuying] = useTransition();
   // One per press of ซื้อบัตร, so a double press makes one order (lib/orders.ts)
   const [key, setKey] = useState(() => crypto.randomUUID());
+  /** Place in the checkout waiting room while queued (lib/waiting-room.ts), else null */
+  const [queued, setQueued] = useState<number | null>(null);
+  /** Set by ออกจากคิว: the asking-again loop stops at its next turn */
+  const leaving = useRef(false);
   const { data: session, isPending, refetch } = authClient.useSession();
 
   // With merchandise on sale, no ticket at all is a choice too: someone who only wants the shirt
@@ -75,7 +80,9 @@ export function TicketPanel({
   const merchCount = merchLines.reduce((n, line) => n + line.quantity, 0);
   // Only something to post once something's picked
   const delivery = posting && shippingFee !== null && merchLines.length > 0;
-  const total = (zone ? zone.price * tickets : 0) + merchLines.reduce((n, line) => n + line.price * line.quantity, 0) + (delivery ? shippingFee : 0);
+  // The event's fee for each address it goes to
+  const shipping = delivery ? shippingFee * parcels.length : 0;
+  const total = (zone ? zone.price * tickets : 0) + merchLines.reduce((n, line) => n + line.price * line.quantity, 0) + shipping;
 
   function pick(id: string) {
     setZoneId(id);
@@ -131,7 +138,7 @@ export function TicketPanel({
               <span className="min-w-0 flex-1">
                 <span className="block text-sm font-medium text-foreground">{z.name}</span>
                 <span className="block truncate text-xs text-muted-foreground">{z.note}</span>
-                {z.tokens > 0 && <span className="mt-0.5 block text-2xs font-medium text-amber-600 dark:text-amber-400">+{num.format(z.tokens)} โทเคน / ใบ</span>}
+                {z.tokens > 0 && <span className="mt-0.5 block text-2xs font-medium text-muted-foreground">+{num.format(z.tokens)} โทเคน / ใบ</span>}
               </span>
               <span className="shrink-0 text-right">
                 <span className="block text-sm font-medium text-foreground">{price(z.price)}</span>
@@ -174,10 +181,18 @@ export function TicketPanel({
                     setPosting(next);
                     setError(undefined);
                     // Most people post to themselves
-                    if (next && session) setAddress((a) => ({ ...a, name: a.name || session.user.name, phone: a.phone || ((session.user as { phone?: string }).phone ?? "") }));
+                    if (next && session)
+                      setParcels(([first, ...rest]) => [
+                        { ...first, address: { ...first.address, name: first.address.name || session.user.name, phone: first.address.phone || ((session.user as { phone?: string }).phone ?? "") } },
+                        ...rest,
+                      ]);
                   }}
-                  address={address}
-                  onAddress={setAddress}
+                  parcels={parcels}
+                  onParcels={(next) => {
+                    setParcels(next);
+                    setError(undefined);
+                  }}
+                  lines={merchLines}
                 />
               )}
             </div>
@@ -202,12 +217,12 @@ export function TicketPanel({
             ))}
             {delivery && (
               <div className="flex justify-between text-muted-foreground">
-                <span>ค่าจัดส่ง</span>
-                <span className="tabular-nums">{price(shippingFee)}</span>
+                <span>ค่าจัดส่ง{parcels.length > 1 ? ` (${parcels.length} ที่อยู่)` : ""}</span>
+                <span className="tabular-nums">{price(shipping)}</span>
               </div>
             )}
             {zone && zone.tokens > 0 && tickets > 0 && (
-              <div className="flex justify-between text-amber-600 dark:text-amber-400">
+              <div className="flex justify-between text-muted-foreground">
                 <span>ได้รับโทเคน (ใบละ {num.format(zone.tokens)})</span>
                 <span className="tabular-nums">+{num.format(zone.tokens * tickets)}</span>
               </div>
@@ -243,18 +258,30 @@ export function TicketPanel({
             disabled={(tickets === 0 && merchLines.length === 0) || buying}
             onClick={() =>
               startBuying(async () => {
-                const problem = delivery ? addressProblem(address) : null;
+                const lines = merchLines.map((line) => ({ variantId: line.id, quantity: line.quantity }));
+                const posted = delivery ? toParcels(parcels, merchLines) : null;
+                const problem = posted ? parcelsProblem(posted, lines) : null;
                 setError(problem ?? undefined);
                 if (problem) return;
-                const result = await startCheckout({
+                leaving.current = false;
+                const order = {
                   slug,
                   zoneId: tickets > 0 ? zone!.id : "",
                   quantity: tickets,
                   merch: merchLines.map((line) => ({ variantId: line.id, quantity: line.quantity })),
-                  delivery: delivery ? address : null,
+                  delivery: posted,
                   key,
-                });
-                // Only an answer that isn't the redirect to checkout arrives here
+                };
+                // The waiting room (lib/waiting-room.ts): while queued, ask again with the same key until let in.
+                // Let in, the action holds the tickets and moves on to checkout, so nothing more comes back here
+                let result = await startCheckout(order);
+                while (result?.queued && !leaving.current) {
+                  setQueued(result.queued.position);
+                  await new Promise((done) => setTimeout(done, result!.queued!.retryMs));
+                  if (leaving.current) break;
+                  result = await startCheckout(order);
+                }
+                setQueued(null);
                 if (result?.error) setError(result.error);
                 setKey(crypto.randomUUID());
               })
@@ -262,8 +289,26 @@ export function TicketPanel({
             className="btn-buy flex h-11 w-full items-center justify-center gap-1.5 rounded-xl text-sm font-medium disabled:cursor-not-allowed"
           >
             <Icon icon={buying ? Loading03Icon : Ticket02Icon} className={`size-4 ${buying ? "animate-spin" : ""}`} />
-            {buying ? "กำลังล็อกให้…" : tickets === 0 ? "ซื้อสินค้า" : "ซื้อบัตร"}
+            {queued !== null ? "อยู่ในคิว…" : buying ? "กำลังล็อกให้…" : tickets === 0 ? "ซื้อสินค้า" : "ซื้อบัตร"}
           </button>
+        )}
+        {queued !== null && (
+          <div role="status" aria-live="polite" className="mt-3 rounded-xl border border-border bg-secondary px-3.5 py-3 text-sm">
+            <p className="font-medium text-foreground">
+              มีคนกดซื้อพร้อมกันเยอะ คุณอยู่คิวที่ <span className="tabular-nums">{num.format(queued)}</span>
+            </p>
+            <p className="mt-0.5 text-xs text-muted-foreground">เปิดหน้านี้ไว้ ระบบจะพาไปหน้าชำระเงินเองเมื่อถึงคิว ปิดหน้าหรือออกจากคิวแล้วต้องต่อคิวใหม่</p>
+            <button
+              type="button"
+              onClick={() => {
+                leaving.current = true;
+                setQueued(null);
+              }}
+              className="mt-2 text-xs font-medium text-foreground underline underline-offset-2"
+            >
+              ออกจากคิว
+            </button>
+          </div>
         )}
       </div>
 

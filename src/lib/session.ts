@@ -10,9 +10,13 @@ import { canAny, type AdminAccess, type Permission } from "@/lib/permissions";
 /** The signed-in visitor's session, or null. Once per request however many components ask. */
 export const getSession = cache(async () => auth.api.getSession({ headers: await headers() }));
 
-/** Where to go after signing in: only a path on this site, so ?next= can't send anyone elsewhere */
+/**
+ * Where to go after signing in: only a path on this site, so ?next= can't send anyone elsewhere. Browsers read a
+ * backslash as a slash and drop tabs and newlines, so "/\evil.com" or "/\t/evil.com" would be "//evil.com": any of
+ * those characters, anywhere, and it's the home page instead
+ */
 export function safeNext(value: unknown): string {
-  return typeof value === "string" && value.startsWith("/") && !value.startsWith("//") ? value : "/";
+  return typeof value === "string" && value.startsWith("/") && !value.startsWith("//") && !/[\\\u0000-\u001f\u007f]/.test(value) ? value : "/";
 }
 
 export function isSuperAdmin(user: { role?: string | null } | null | undefined) {

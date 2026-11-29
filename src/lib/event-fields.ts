@@ -23,7 +23,8 @@ export type ShippingAddress = { name: string; phone: string; address: string; su
 export const EMPTY_ADDRESS: ShippingAddress = { name: "", phone: "", address: "", subdistrict: "", district: "", province: "", postcode: "" };
 
 /** What's wrong with an address, or null. The browser and the server ask the same question */
-export function addressProblem(a: ShippingAddress): string | null {
+export function addressProblem(a: ShippingAddress | undefined): string | null {
+  if (!a || typeof a !== "object") return "กรอกชื่อผู้รับ";
   const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
   const name = text(a?.name);
   if (!name || name.length > 100) return "กรอกชื่อผู้รับ";
@@ -34,6 +35,38 @@ export function addressProblem(a: ShippingAddress): string | null {
   if (!text(a.district) || text(a.district).length > 80) return "กรอกเขต / อำเภอ";
   if (!text(a.province) || text(a.province).length > 80) return "กรอกจังหวัด";
   if (!/^\d{5}$/.test(text(a.postcode))) return "กรอกรหัสไปรษณีย์ 5 หลัก";
+  return null;
+}
+
+/** Most parcels one order may be posted as (shirts for friends who live apart) */
+export const MAX_PARCELS = 10;
+
+/** One parcel of a posted order, as picked at the ticket panel: where it goes and how many of each option go in it */
+export type Parcel = { address: ShippingAddress; items: { variantId: string; quantity: number }[] };
+
+/**
+ * What's wrong with how an order's merchandise is split into parcels, or null. Every parcel needs a full address and
+ * at least one piece, and together they must hold exactly what was picked (`lines`: option id → how many). The browser
+ * and the server ask the same question
+ */
+export function parcelsProblem(parcels: unknown, lines: { variantId: string; quantity: number }[]): string | null {
+  if (!Array.isArray(parcels) || parcels.length === 0) return "เพิ่มที่อยู่จัดส่ง";
+  if (parcels.length > MAX_PARCELS) return `ส่งได้สูงสุด ${MAX_PARCELS} ที่อยู่ต่อคำสั่งซื้อ`;
+  const picked = new Map(lines.map((l) => [l.variantId, l.quantity]));
+  const packed = new Map<string, number>();
+  for (const [i, p] of (parcels as Parcel[]).entries()) {
+    const which = parcels.length > 1 ? ` (กล่องที่ ${i + 1})` : "";
+    const address = addressProblem(p?.address);
+    if (address) return `${address}${which}`;
+    if (!Array.isArray(p.items) || p.items.length === 0) return `เลือกสินค้าที่จะส่งไปกล่องนี้${which}`;
+    for (const item of p.items) {
+      if (!picked.has(item?.variantId) || !Number.isInteger(item.quantity) || item.quantity < 1) return `จำนวนสินค้าในกล่องไม่ถูกต้อง${which}`;
+      packed.set(item.variantId, (packed.get(item.variantId) ?? 0) + item.quantity);
+    }
+    if (new Set(p.items.map((item) => item.variantId)).size !== p.items.length) return `สินค้าในกล่องซ้ำกัน${which}`;
+  }
+  for (const [variantId, quantity] of picked)
+    if ((packed.get(variantId) ?? 0) !== quantity) return (packed.get(variantId) ?? 0) < quantity ? "ยังมีสินค้าที่ไม่ได้จัดลงกล่อง" : "จัดสินค้าลงกล่องเกินจำนวนที่เลือก";
   return null;
 }
 

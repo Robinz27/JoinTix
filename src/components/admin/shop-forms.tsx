@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useId, useRef, useState, useTransition } from "react";
 import { Delete02Icon, Loading03Icon, PencilEdit02Icon, PlusSignIcon, Store01Icon } from "@hugeicons/core-free-icons";
 import { addShopStaff, createShop, deleteShop, deleteShopItem, removeShopStaff, saveShopItem, setShopItemAvailable, updateShop } from "@/app/actions/shops";
+import { AccountPicker } from "@/components/admin/account-picker";
 import { AdminDialog } from "@/components/admin/dialog";
 import { Notice, label } from "@/components/admin/form";
 import { iconButton, input, pill, pillPrimary } from "@/components/admin/ui";
@@ -10,6 +11,7 @@ import { Icon } from "@/components/icon";
 import { Switch } from "@/components/ui/switch";
 import { Hint } from "@/components/ui/hint";
 import type { ShopDetail, ShopMenuItem, ShopRole } from "@/lib/shops";
+import type { AdminFormState } from "@/lib/form";
 import { num } from "@/lib/format";
 
 // The forms of ร้านค้า (app/admin/shops): add a shop, and on its page change it, its menu and its staff.
@@ -232,7 +234,8 @@ export function ShopMenu({ shopId, items, tokenPrice, ownerView = false }: { sho
  * sees their fellow owners, who only หลังบ้าน can change.
  */
 export function ShopStaff({ shopId, staff, role = "staff", readOnly }: { shopId: string; staff: ShopDetail["staff"]; role?: ShopRole; readOnly?: boolean }) {
-  const [state, action, pending] = useActionState(addShopStaff, {});
+  // `at` changes with every answer, so the picker starts empty again after each person added
+  const [state, action, pending] = useActionState<AdminFormState & { at?: number }, FormData>(async (prev, form) => ({ ...(await addShopStaff(prev, form)), at: Date.now() }), {});
   const [removing, start] = useTransition();
   const ids = useId();
   const noun = role === "owner" ? "เจ้าของร้าน" : "พนักงาน";
@@ -271,10 +274,10 @@ export function ShopStaff({ shopId, staff, role = "staff", readOnly }: { shopId:
           <input type="hidden" name="role" value={role} />
           <Notice state={state} />
           <label htmlFor={`${ids}-email`} className={label}>
-            เพิ่ม{noun}ด้วยอีเมลของบัญชี
+            เพิ่ม{noun} (ค้นจากบัญชีที่สมัครแล้ว)
           </label>
-          <div className="flex gap-2">
-            <input id={`${ids}-email`} name="email" type="email" required autoComplete="off" className={`${input} min-w-0 flex-1`} />
+          <div className="flex items-start gap-2">
+            <AccountPicker key={state.ok ? state.at : "picker"} shopId={shopId} role={role} id={`${ids}-email`} />
             <Submit pending={pending}>เพิ่ม</Submit>
           </div>
         </form>

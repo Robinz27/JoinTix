@@ -1,6 +1,7 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
+import { APIError } from "better-auth/api";
 import { emailOTP } from "better-auth/plugins";
 import { getDb } from "@/db";
 import * as schema from "@/db/schema";
@@ -74,8 +75,20 @@ export const auth = betterAuth({
       );
     },
   },
-  // Plugin routes we don't use: the code is only for verifying the email, not for signing in or resetting
   disabledPaths: [
+    // Built-in routes that change an account, which the site never calls (there's no edit-profile page yet). Left
+    // open, anyone signed in could post to /api/auth/update-user and set a phone or name of any length or shape,
+    // skipping the checks in app/actions/auth.ts and the audit log. A new account page calls server actions instead
+    "/update-user",
+    "/change-email",
+    "/change-password",
+    "/delete-user",
+    "/delete-user/callback",
+    "/link-social",
+    "/unlink-account",
+    "/sign-in/social",
+    "/update-session",
+    // Plugin routes we don't use: the code is only for verifying the email, not for signing in or resetting
     "/sign-in/email-otp",
     "/forget-password/email-otp",
     "/email-otp/request-password-reset",
@@ -87,7 +100,9 @@ export const auth = betterAuth({
     additionalFields: {
       phone: { type: "string", required: true, input: true },
       // รุ่น for a reunion; optional, so the site still suits an event that isn't one
-      cohort: { type: "string", required: false, defaultValue: "", input: true },
+      // No longer asked at sign-up (the site isn't only for reunions), so not accepted from it either; staff can still
+      // fill it in on the member's page (app/actions/admin.ts updateMember)
+      cohort: { type: "string", required: false, defaultValue: "", input: false },
       // input: false, so nobody can sign up as an admin; only a super admin changes it (app/admin/users)
       role: { type: "string", required: false, defaultValue: "user", input: false },
       // Staff's role (admin_roles): here only so the navbar knows to link to หลังบ้าน. What it allows is read
@@ -100,6 +115,13 @@ export const auth = betterAuth({
   databaseHooks: {
     user: {
       create: {
+        // The same rules as the sign-up form (app/actions/auth.ts), for a sign-up posted straight to /api/auth/sign-up/email
+        before: async (user) => {
+          const { name, phone } = user as { name?: string; phone?: string };
+          if (!name || name.trim().length < 2 || name.length > 100) throw new APIError("BAD_REQUEST", { message: "กรอกชื่อ-นามสกุล 2–100 ตัวอักษร" });
+          if (!/^0\d{8,9}$/.test(phone ?? "")) throw new APIError("BAD_REQUEST", { message: "เบอร์โทรต้องเป็นตัวเลข 9–10 หลัก ขึ้นต้นด้วย 0" });
+          return { data: user };
+        },
         after: async (user, ctx) =>
           auditFromAuth({
             action: "auth.signup",

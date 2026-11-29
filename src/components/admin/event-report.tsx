@@ -95,7 +95,7 @@ export async function EventReportView({ eventId }: { eventId: string }) {
           </table>
         </Panel>
 
-        <Panel icon={Package01Icon} title="สินค้า" subtitle={`ขายแล้ว ${num.format(merchSold)} ชิ้น${report.shipping.orders ? ` · จัดส่ง ${num.format(report.shipping.orders)} คำสั่งซื้อ รอส่ง ${num.format(report.shipping.waiting)}` : ""}`}>
+        <Panel icon={Package01Icon} title="สินค้า" subtitle={`ขายแล้ว ${num.format(merchSold)} ชิ้น${report.shipping.orders ? ` · จัดส่ง ${num.format(report.shipping.orders)} คำสั่งซื้อ${report.shipping.parcels > report.shipping.orders ? ` (${num.format(report.shipping.parcels)} กล่อง)` : ""} รอส่ง ${num.format(report.shipping.waiting)} กล่อง` : ""}`}>
           {report.merch.length === 0 ? (
             <Empty icon={Package01Icon} title="ยังไม่มีการขายสินค้า" />
           ) : (

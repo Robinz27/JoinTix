@@ -28,7 +28,7 @@ export default function PhoneSlipPage({ params }: PageProps<"/pay/[token]">) {
 async function Upload({ params }: Pick<PageProps<"/pay/[token]">, "params">) {
   await connection();
   const { token } = await params;
-  const link = slipLink(token);
+  const link = await slipLink(token);
   const [order] = link ? await getDb().select({ total: orders.total, status: orders.status }).from(orders).where(eq(orders.id, link.orderId)).limit(1) : [];
   return <PhoneSlipUpload token={token} total={order?.total ?? null} open={Boolean(link && order?.status === "pending")} />;
 }

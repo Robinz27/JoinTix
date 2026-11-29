@@ -1,4 +1,4 @@
-import nodemailer from "nodemailer";
+import { createTransport } from "nodemailer";
 
 // Outgoing email, by the first of these that is set up in .env.local:
 //   1. Gmail SMTP (GMAIL_USER + GMAIL_APP_PASSWORD): sends to anyone from that Gmail address, no domain of
@@ -14,14 +14,16 @@ type Mail = { to: string; subject: string; html: string; text: string; attachmen
 
 const SENDER_NAME = "JoinTix";
 
-let gmail: nodemailer.Transporter | undefined;
+/** Nodemailer 10 ships its own types (no @types/nodemailer); the SMTP transport is what createTransport gives for Gmail */
+const gmailTransport = (user: string, pass: string) => createTransport({ service: "gmail", auth: { user, pass } });
+let gmail: ReturnType<typeof gmailTransport> | undefined;
 
 export async function sendMail(mail: Mail) {
   const gmailUser = process.env.GMAIL_USER?.trim();
   const gmailPassword = process.env.GMAIL_APP_PASSWORD?.replace(/\s/g, "");
   if (gmailUser && gmailPassword) {
     // One connection set up for the whole server, not one per message
-    gmail ??= nodemailer.createTransport({ service: "gmail", auth: { user: gmailUser, pass: gmailPassword } });
+    gmail ??= gmailTransport(gmailUser, gmailPassword);
     await gmail.sendMail({
       // Always the account that signs in: Gmail rewrites any other sender, and mail claiming to be someone
       // it isn't is what lands in spam

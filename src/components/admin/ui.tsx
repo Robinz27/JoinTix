@@ -29,7 +29,8 @@ export const input =
   "h-10 w-full rounded-xl border border-border bg-input px-3.5 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-muted-foreground";
 
 /** Table cells; columns that matter less add `hidden md:table-cell` and so on, so a phone needs no sideways scroll */
-export const th = "px-3 py-2.5 text-left text-2xs font-medium tracking-wide text-muted-foreground uppercase first:pl-4 last:pr-4 sm:first:pl-5 sm:last:pr-5";
+// whitespace-nowrap: a short header in a narrow column split Thai words in two ("ราย / ได้")
+export const th = "whitespace-nowrap px-3 py-2.5 text-left text-2xs font-medium tracking-wide text-muted-foreground uppercase first:pl-4 last:pr-4 sm:first:pl-5 sm:last:pr-5";
 export const td = "px-3 py-3 first:pl-4 last:pr-4 sm:first:pl-5 sm:last:pr-5";
 /**
  * The main column (name, email): takes the room that's left and lets its text truncate. Without max-w-0 a
@@ -95,12 +96,13 @@ export function StatCard({ icon, title, value, hint, featured = false }: { icon:
 /** A small figure in a row of them, above a table rather than in place of one */
 export function MiniStat({ icon, label, value }: { icon: IconSvgElement; label: string; value: string }) {
   return (
-    <div className={`flex items-center gap-2.5 ${card} p-3 sm:gap-3 sm:p-3.5`}>
-      <span className={`${tile} size-9 max-[359px]:hidden sm:size-10`}>
+    // Three of these share a phone's width: the icon goes above and the label wraps, instead of "โทเคนที่ขา…"
+    <div className={`flex min-w-0 flex-col items-start gap-2 ${card} p-3 sm:flex-row sm:items-center sm:gap-3 sm:p-3.5`}>
+      <span className={`${tile} size-8 max-[359px]:hidden sm:size-10`}>
         <Icon icon={icon} className="size-4.5" />
       </span>
-      <div className="min-w-0">
-        <p className="truncate text-2xs text-muted-foreground sm:text-xs">{label}</p>
+      <div className="min-w-0 max-w-full">
+        <p className="text-2xs leading-snug text-muted-foreground sm:truncate sm:text-xs">{label}</p>
         <p className="truncate text-sm font-semibold text-foreground tabular-nums sm:text-base">{value}</p>
       </div>
     </div>

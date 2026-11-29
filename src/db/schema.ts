@@ -26,7 +26,7 @@ export const user = pgTable("user", {
   image: text("image"),
   /** Thai mobile number, digits only (0812345678); asked for at sign-up (additionalFields in lib/auth.ts) */
   phone: text("phone").notNull(),
-  /** รุ่น / ปีที่จบ for a reunion ("วิศวะ 60", "2548"), as typed at sign-up; empty when not given (additionalFields in lib/auth.ts) */
+  /** รุ่น / ปีที่จบ for a reunion ("วิศวะ 60", "2548"); no longer asked at sign-up, staff may fill it in. Empty when not given */
   cohort: text("cohort").default("").notNull(),
   /** "user" or "super_admin" (หลังบ้าน /admin); never set from sign-up (additionalFields in lib/auth.ts) */
   role: text("role").default("user").notNull(),
@@ -98,6 +98,26 @@ export const verification = pgTable(
       .notNull(),
   },
   (table) => [index("verification_identifier_idx").on(table.identifier)],
+);
+
+/** The home page's sliding banners, managed in หลังบ้าน /admin/banners (lib/banners.ts reads them) */
+export const banners = pgTable(
+  "banners",
+  {
+    id: uuid("id").primaryKey().default(sql`uuidv7()`),
+    /** Read out to screen readers, and the name in หลังบ้าน; the picture carries the words visually */
+    title: text("title").notNull(),
+    /** Where pressing it goes: a path on this site or an https link; empty for a banner that goes nowhere */
+    href: text("href").default("").notNull(),
+    /** 5:2 picture, e.g. 2000×800: an upload (/uploads/images/banners/…) or a file in public/ */
+    image: text("image").notNull(),
+    /** Off the home page without deleting it */
+    active: boolean("active").default(true).notNull(),
+    position: integer("position").default(0).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index("banners_position_idx").on(table.position)],
 );
 
 /**
@@ -336,10 +356,14 @@ export const merchVariants = pgTable(
 export const orderShipments = pgTable(
   "order_shipments",
   {
+    /** One parcel. An order posted to several addresses (shirts for friends who live apart) has one row each */
+    id: uuid("id").primaryKey().default(sql`uuidv7()`),
     orderId: uuid("order_id")
-      .primaryKey()
+      .notNull()
       .references(() => orders.id, { onDelete: "cascade" }),
-    /** Baht, as it was when ordered; already in orders.total */
+    /** Parcel 1, 2, 3… of the order, in the order the buyer added them */
+    position: integer("position").default(0).notNull(),
+    /** Baht for this parcel, as it was when ordered; already in orders.total */
     fee: integer("fee").notNull(),
     name: text("name").notNull(),
     phone: text("phone").notNull(),
@@ -355,7 +379,32 @@ export const orderShipments = pgTable(
     shippedBy: text("shipped_by").references(() => user.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
-  (table) => [check("order_shipments_fee_check", sql`${table.fee} >= 0`)],
+  (table) => [
+    check("order_shipments_fee_check", sql`${table.fee} >= 0`),
+    uniqueIndex("order_shipments_order_position_idx").on(table.orderId, table.position),
+  ],
+);
+
+/**
+ * What goes in each parcel: so many of one order_items row. A posted order's parcels together hold all of its
+ * merchandise (lib/orders.ts checks); an order picked up at the event has no parcels and so no rows here
+ */
+export const shipmentItems = pgTable(
+  "shipment_items",
+  {
+    shipmentId: uuid("shipment_id")
+      .notNull()
+      .references(() => orderShipments.id, { onDelete: "cascade" }),
+    orderItemId: uuid("order_item_id")
+      .notNull()
+      .references(() => orderItems.id, { onDelete: "cascade" }),
+    quantity: integer("quantity").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.shipmentId, table.orderItemId] }),
+    index("shipment_items_order_item_id_idx").on(table.orderItemId),
+    check("shipment_items_quantity_check", sql`${table.quantity} between 1 and 20`),
+  ],
 );
 
 /** Merchandise in an order. Name, option and price are copied in, so a later change to the item doesn't touch it */

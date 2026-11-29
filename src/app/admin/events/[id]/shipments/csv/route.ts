@@ -1,7 +1,7 @@
 import { getAdminEvent } from "@/lib/admin-events";
 import { audit } from "@/lib/audit";
 import { csvResponse } from "@/lib/csv";
-import { addressLine, merchLabel } from "@/lib/event-fields";
+import { addressLine } from "@/lib/event-fields";
 import { can } from "@/lib/permissions";
 import { getAdminAccess } from "@/lib/session";
 import { listShipments } from "@/lib/shipments";
@@ -20,13 +20,14 @@ export async function GET(_: Request, { params }: RouteContext<"/admin/events/[i
   await audit({ action: "export.csv", target: { type: "shipment", id: event.id, label: `ที่อยู่จัดส่ง ${event.title}` }, eventId: event.id, details: { file: `shipments-${event.slug}.csv`, rows: rows.length } });
   return csvResponse(
     `shipments-${event.slug}.csv`,
-    ["คำสั่งซื้อ", "ผู้รับ", "เบอร์โทร", "ที่อยู่", "สินค้า", "สถานะ", "ขนส่ง", "เลขพัสดุ"],
+    ["คำสั่งซื้อ", "กล่อง", "ผู้รับ", "เบอร์โทร", "ที่อยู่", "สินค้า", "สถานะ", "ขนส่ง", "เลขพัสดุ"],
     rows.map((r) => [
       r.code,
+      r.parcels > 1 ? `${r.number}/${r.parcels}` : "1",
       r.name,
       r.phone,
       addressLine(r),
-      r.merch.map((item) => `${merchLabel(item)} x${item.quantity}`).join(", "),
+      r.items.map((item) => `${item.label} x${item.quantity}`).join(", "),
       r.shippedAt ? "ส่งแล้ว" : "รอจัดส่ง",
       r.carrier,
       r.trackingNo,

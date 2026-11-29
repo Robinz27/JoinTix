@@ -1,16 +1,14 @@
-import { sql } from "drizzle-orm";
 import { connection } from "next/server";
-import { getDb } from "@/db";
+import { checkConnection } from "@/db";
 
+// Is the site up and can it reach the database? {"ok": true} is what the setup guide (HANDOFF section 4) asks to see.
+// Public, so it says yes or no and nothing else: no database version, host or driver message (those go to the
+// server log, see checkConnection)
 export async function GET() {
   await connection();
-  try {
-    const result = await getDb().execute(sql`select now() as now, version() as version`);
-    return Response.json({ ok: true, db: result.rows[0] });
-  } catch (error) {
-    return Response.json(
-      { ok: false, error: error instanceof Error ? error.message : String(error) },
-      { status: 500 },
-    );
-  }
+  const { ok } = await checkConnection();
+  return Response.json(ok ? { ok: true } : { ok: false, error: "เชื่อมต่อฐานข้อมูลไม่ได้ ดูสาเหตุใน terminal ของ server" }, {
+    status: ok ? 200 : 503,
+    headers: { "Cache-Control": "no-store" },
+  });
 }

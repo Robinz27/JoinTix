@@ -7,6 +7,7 @@ import { audit, auditQuery } from "@/lib/audit";
 import { attendeesProblem } from "@/lib/event-fields";
 import { HOLD_MINUTES, issueOrder, releaseExpired, releaseOrder } from "@/lib/orders";
 import { isPromptPayTarget } from "@/lib/promptpay";
+import { kvGet, kvSet, kvTake } from "@/lib/redis";
 import { checkSlip, slip2goReady } from "@/lib/slip2go";
 import { saveUploadedImage } from "@/lib/uploads";
 import { uuidv7, isUuid } from "@/lib/uuid";
@@ -355,36 +356,38 @@ export async function rejectPayment(paymentId: string, reason: string, then: "re
 /* ─────────────── แนบสลิปผ่านมือถือ ─────────────── */
 
 // The checkout shows a QR; the phone opens /pay/<token>, picks the slip from its photos and sends it straight to
-// the order. The computer's page watches the order and moves on when it changes. A link lives ten minutes in this
-// server's memory, is bound to one order and works once: it is the permission, the phone needn't sign in.
+// the order. The computer's page watches the order and moves on when it changes. A link lives ten minutes in Redis
+// (lib/redis.ts, so the phone may reach a different server process than the computer did), is bound to one order and
+// works once: it is the permission, the phone needn't sign in.
 
 const LINK_MS = 10 * 60_000;
-type Link = { orderId: string; userId: string; createdAt: number; used: boolean };
-const g = globalThis as unknown as { slipLinks?: Map<string, Link> };
-const links = (g.slipLinks ??= new Map());
+type Link = { orderId: string; userId: string };
 
 const LINK_TOKEN = /^[A-Za-z0-9_-]{43}$/;
+const linkKey = (token: string) => `slip-link:${token}`;
 
-export function openSlipLink(orderId: string, userId: string): string {
-  const now = Date.now();
-  for (const [token, link] of links) if (now - link.createdAt > LINK_MS) links.delete(token);
-  if (links.size > 5_000) links.delete(links.keys().next().value!);
+export async function openSlipLink(orderId: string, userId: string): Promise<string> {
   const token = randomBytes(32).toString("base64url");
-  links.set(token, { orderId, userId, createdAt: now, used: false });
+  await kvSet(linkKey(token), JSON.stringify({ orderId, userId } satisfies Link), LINK_MS);
   return token;
 }
 
 /** The order a phone link is for, while it can still be used */
-export function slipLink(token: string): Link | null {
+export async function slipLink(token: string): Promise<Link | null> {
   if (!LINK_TOKEN.test(token)) return null;
-  const link = links.get(token);
-  if (!link || link.used || Date.now() - link.createdAt > LINK_MS) return null;
-  return link;
+  const stored = await kvGet(linkKey(token));
+  if (!stored) return null;
+  try {
+    const link = JSON.parse(stored) as Link;
+    return isUuid(link.orderId) && typeof link.userId === "string" ? link : null;
+  } catch {
+    return null;
+  }
 }
 
-export function spendSlipLink(token: string) {
-  const link = links.get(token);
-  if (link) link.used = true;
+/** Uses the link up once a slip went in through it; true if it was still there */
+export async function spendSlipLink(token: string): Promise<boolean> {
+  return LINK_TOKEN.test(token) && kvTake(linkKey(token));
 }
 
 /** What the checkout page needs to know while it waits for the phone */

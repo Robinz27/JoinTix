@@ -5,10 +5,10 @@ import { checkConnection } from "@/db";
 /** Small dot showing whether the database is reachable: green (with a soft pulse) or red. */
 export async function DbStatusDot() {
   await connection();
-  const { ok, error } = await checkConnection();
+  const { ok } = await checkConnection();
 
   return (
-    <Hint label={ok ? "ระบบพร้อมใช้งาน" : `เชื่อมต่อฐานข้อมูลไม่ได้${error ? `: ${error}` : ""}`}>
+    <Hint label={ok ? "ระบบพร้อมใช้งาน" : "เชื่อมต่อฐานข้อมูลไม่ได้ (ดูสาเหตุใน terminal ของ server)"}>
       <span className="relative flex size-2 shrink-0">
         {ok && <span className="absolute inset-0 animate-ping rounded-full bg-emerald-400 opacity-60 motion-reduce:hidden" />}
         <span className={`relative size-2 rounded-full ${ok ? "bg-emerald-400" : "bg-red-500"}`} />

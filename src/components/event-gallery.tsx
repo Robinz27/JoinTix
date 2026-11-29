@@ -82,7 +82,12 @@ const TAP_ZOOM = 2.5;
 type View = { scale: number; x: number; y: number };
 const FIT: View = { scale: 1, x: 0, y: 0 };
 
-function Lightbox({ images, start, title, onClose }: { images: string[]; start: number; title: string; onClose: (index: number) => void }) {
+/**
+ * The full-size view: zoom (double-click / double-tap, the wheel, two fingers, + / −), drag once zoomed, swipe or
+ * ←/→ between pictures, Esc or a click outside to close. A plain <img>, so it also shows pictures behind a
+ * permission check (หลังบ้าน's transfer slips, components/admin/slip-view.tsx)
+ */
+export function Lightbox({ images, start, title, onClose }: { images: string[]; start: number; title: string; onClose: (index: number) => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const img = useRef<HTMLImageElement>(null);
   const [index, setIndex] = useState(start);

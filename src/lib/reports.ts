@@ -15,7 +15,8 @@ export type EventReport = {
   zones: { name: string; price: number; capacity: number; sold: number; revenue: number }[];
   merch: { name: string; optionLabel: string; option: string; sold: number; revenue: number; pickedUp: number }[];
   /** Orders being posted, what they paid for it, and how many are still to go out */
-  shipping: { orders: number; fees: number; waiting: number };
+  /** Posted orders, their parcels (an order may go to several addresses), fees, and parcels not yet sent */
+  shipping: { orders: number; parcels: number; fees: number; waiting: number };
   tokens: {
     /** Given with tickets */
     withTickets: number;
@@ -67,7 +68,8 @@ export async function eventReport(eventId: string): Promise<EventReport> {
       .orderBy(asc(orderItems.name), asc(orderItems.option)),
     db
       .select({
-        orders: sql<number>`count(*)`.mapWith(Number),
+        orders: sql<number>`count(distinct ${orderShipments.orderId})`.mapWith(Number),
+        parcels: sql<number>`count(*)`.mapWith(Number),
         fees: sql<number>`coalesce(sum(${orderShipments.fee}), 0)`.mapWith(Number),
         waiting: sql<number>`count(*) filter (where ${orderShipments.shippedAt} is null)`.mapWith(Number),
       })

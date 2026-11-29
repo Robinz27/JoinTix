@@ -7,6 +7,7 @@ import { CustomerCard } from "@/components/admin/customer-card";
 import { Notice, label } from "@/components/admin/form";
 import { QrReader } from "@/components/admin/qr-reader";
 import { Badge, Empty, card, iconButton, input, pill, pillPrimary } from "@/components/admin/ui";
+import { SlipButton } from "@/components/admin/slip-view";
 import { Icon } from "@/components/icon";
 import { Hint } from "@/components/ui/hint";
 import { shrinkImage } from "@/lib/shrink-image";
@@ -306,9 +307,9 @@ export function TokenDesk({ eventId, tokenPrice, canTopUp, canAdjust }: { eventI
                   </div>
                   {entry.slip && (
                     <Hint label="ดูรูปสลิป">
-                      <a href={slipUrl(entry.slip)} target="_blank" rel="noreferrer" aria-label={`ดูรูปสลิปของ ${entry.customer}`} className={iconButton}>
+                      <SlipButton src={slipUrl(entry.slip)} title={`สลิปของ ${entry.customer}`} label={`ดูรูปสลิปของ ${entry.customer}`} className={iconButton}>
                         <Icon icon={Image01Icon} className="size-4" />
-                      </a>
+                      </SlipButton>
                     </Hint>
                   )}
                   {entry.reason === "adjust" ? (

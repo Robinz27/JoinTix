@@ -298,7 +298,7 @@ export function TicketScanner({ events, initialEvent }: { events: DoorEvent[]; i
       <section className={`${card} flex flex-wrap items-center gap-3 p-3 sm:p-4 ${kiosk ? "hidden" : ""}`}>
         <DoorPicker events={events} value={door} onChange={chooseDoor} />
         {feed.stats && (
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-4">
             <Counter label="บัตรเข้างานแล้ว" value={feed.stats.checkedIn} total={feed.stats.tickets} />
             <Counter label="คนเข้างานแล้ว" value={feed.stats.peopleIn} total={feed.stats.people} />
           </div>

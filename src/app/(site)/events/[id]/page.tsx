@@ -64,7 +64,8 @@ export default async function EventPage({ params }: PageProps<"/events/[id]">) {
           กลับหน้าแรก
         </Link>
 
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-8">
+        {/* One column on phones that may shrink below its content: the ticket box must not push the page wider */}
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-8">
           <div className="stagger min-w-0">
             <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
               <div className="w-full shrink-0 sm:w-72">

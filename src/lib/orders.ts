@@ -2,10 +2,10 @@ import { randomBytes, randomInt } from "node:crypto";
 import { and, asc, desc, eq, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { getDb } from "@/db";
-import { auditLogs, events, merchItems, merchVariants, orderItems, orderShipments, orders, outbox, ticketZones, tickets, tokenTransactions, user } from "@/db/schema";
+import { auditLogs, events, merchItems, merchVariants, orderItems, orderShipments, orders, outbox, shipmentItems, ticketZones, tickets, tokenTransactions, user } from "@/db/schema";
 import { audit, auditQuery, auditRow, SYSTEM_ACTOR } from "@/lib/audit";
 import { saleStatus } from "@/lib/events";
-import { addressProblem, attendeesProblem, isBuyable, type Attendee, type ShippingAddress } from "@/lib/event-fields";
+import { attendeesProblem, isBuyable, merchLabel, parcelsProblem, type Attendee, type Parcel, type ShippingAddress } from "@/lib/event-fields";
 import { uuidv7, isUuid } from "@/lib/uuid";
 
 // Buying tickets (and merchandise, with or without tickets): an order holds what it takes for HOLD_MINUTES while
@@ -87,8 +87,8 @@ export async function holdTickets({
   quantity: number;
   /** Merchandise bought with the tickets (or alone), each option once */
   merch?: MerchPick[];
-  /** Where to post the merchandise; null to pick it up at the event */
-  delivery?: ShippingAddress | null;
+  /** The parcels to post the merchandise as (one address each); null or empty to pick it up at the event */
+  delivery?: Parcel[] | null;
   /** One per press of the button, from the browser: the same press twice is one order */
   key: string;
 }): Promise<HoldResult> {
@@ -131,13 +131,16 @@ export async function holdTickets({
     const together = lines.filter((other) => other.itemId === line.itemId).reduce((n, other) => n + other.quantity, 0);
     if (line.limit > 0 && together > line.limit) return { ok: false, error: `${line.name} ซื้อได้สูงสุด ${line.limit} ชิ้นต่อคำสั่งซื้อ` };
   }
-  if (delivery) {
+  const parcels = Array.isArray(delivery) && delivery.length > 0 ? delivery : null;
+  if (parcels) {
     if (lines.length === 0) return { ok: false, error: "เลือกสินค้าก่อนเลือกจัดส่ง" };
     if (event.shippingFee === null) return { ok: false, error: "งานนี้รับสินค้าที่หน้างานเท่านั้น รีเฟรชหน้าแล้วเลือกใหม่" };
-    const problem = addressProblem(delivery);
+    const problem = parcelsProblem(parcels, lines);
     if (problem) return { ok: false, error: problem };
   }
-  const shippingFee = delivery ? (event.shippingFee ?? 0) : 0;
+  // The event's fee for each parcel: posting to five addresses costs five times one
+  const feeEach = parcels ? (event.shippingFee ?? 0) : 0;
+  const shippingFee = feeEach * (parcels?.length ?? 0);
   const merchTotal = lines.reduce((n, line) => n + line.price * line.quantity, 0) + shippingFee;
 
   const id = uuidv7();
@@ -186,13 +189,23 @@ export async function holdTickets({
         where ${made}`),
       db.update(merchVariants).set({ sold: sql`${merchVariants.sold} + ${line.quantity}` }).where(and(eq(merchVariants.id, line.variantId), made)),
     );
-  if (delivery)
+  // Each parcel and what goes in it, after the order_items rows above (shipment_items points at them)
+  for (const [position, parcel] of (parcels ?? []).entries()) {
+    const a = parcel.address;
+    const shipmentId = uuidv7();
     queries.push(
       db.execute(sql`
-        insert into ${orderShipments} (order_id, fee, name, phone, address, subdistrict, district, province, postcode)
-        select ${id}::uuid, ${shippingFee}::int, ${delivery.name.trim()}, ${delivery.phone.replace(/[\s-]/g, "")}, ${delivery.address.trim()}, ${delivery.subdistrict.trim()}, ${delivery.district.trim()}, ${delivery.province.trim()}, ${delivery.postcode.trim()}
+        insert into ${orderShipments} (id, order_id, position, fee, name, phone, address, subdistrict, district, province, postcode)
+        select ${shipmentId}::uuid, ${id}::uuid, ${position}::int, ${feeEach}::int, ${a.name.trim()}, ${a.phone.replace(/[\s-]/g, "")}, ${a.address.trim()}, ${a.subdistrict.trim()}, ${a.district.trim()}, ${a.province.trim()}, ${a.postcode.trim()}
         where ${made}`),
+      ...parcel.items.map((item) =>
+        db.execute(sql`
+          insert into ${shipmentItems} (shipment_id, order_item_id, quantity)
+          select ${shipmentId}::uuid, ${orderItems.id}, ${item.quantity}::int from ${orderItems}
+          where ${orderItems.orderId} = ${id}::uuid and ${orderItems.variantId} = ${item.variantId}::uuid and ${made}`),
+      ),
     );
+  }
   // Logged in the same transaction, and only if the order was made
   queries.push(
     ...(await auditQuery(
@@ -207,7 +220,7 @@ export async function holdTickets({
           quantity,
           unitPrice: zone?.price ?? 0,
           merch: lines.map((line) => `${line.name}${line.option ? ` ${line.option}` : ""} × ${line.quantity}`),
-          delivery: delivery ? `จัดส่ง (${delivery.province.trim()})` : lines.length ? "รับที่งาน" : null,
+          delivery: parcels ? `จัดส่ง ${parcels.length} ที่อยู่ (${parcels.map((p) => p.address.province.trim()).join(", ")})` : lines.length ? "รับที่งาน" : null,
           shippingFee,
           total: (zone?.price ?? 0) * quantity + merchTotal,
           holdMinutes: HOLD_MINUTES,
@@ -269,31 +282,65 @@ export async function merchOf(orderIds: string[]): Promise<Map<string, OrderMerc
   return byOrder;
 }
 
-export type OrderShipment = ShippingAddress & { fee: number; carrier: string; trackingNo: string; shippedAt: string | null };
+/** One parcel of a posted order: where it goes, what's in it and whether it went out */
+export type OrderShipment = ShippingAddress & {
+  id: string;
+  /** 1, 2, 3… of the order's parcels */
+  number: number;
+  fee: number;
+  carrier: string;
+  trackingNo: string;
+  shippedAt: string | null;
+  /** What goes in it: merchLabel() text and how many */
+  items: { label: string; quantity: number }[];
+};
 
-/** Where some orders' merchandise is posted, by order; an order that isn't here picks it up at the event */
-export async function shipmentsOf(orderIds: string[]): Promise<Map<string, OrderShipment>> {
-  if (orderIds.length === 0) return new Map();
-  const rows = await getDb().select().from(orderShipments).where(inArray(orderShipments.orderId, orderIds));
-  return new Map(
-    rows.map((row) => [
-      row.orderId,
-      {
-        fee: row.fee,
-        name: row.name,
-        phone: row.phone,
-        address: row.address,
-        subdistrict: row.subdistrict,
-        district: row.district,
-        province: row.province,
-        postcode: row.postcode,
-        carrier: row.carrier,
-        trackingNo: row.trackingNo,
-        shippedAt: row.shippedAt?.toISOString() ?? null,
-      },
-    ]),
-  );
+/**
+ * The parcels some orders' merchandise is posted as, by order, in the order the buyer added them. An order that isn't
+ * here picks it up at the event. A parcel with no shipment_items rows (written by code from before parcels could be
+ * split) holds all of its order's merchandise
+ */
+export async function shipmentsOf(orderIds: string[]): Promise<Map<string, OrderShipment[]>> {
+  const byOrder = new Map<string, OrderShipment[]>();
+  if (orderIds.length === 0) return byOrder;
+  const db = getDb();
+  const rows = await db.select().from(orderShipments).where(inArray(orderShipments.orderId, orderIds)).orderBy(asc(orderShipments.orderId), asc(orderShipments.position), asc(orderShipments.createdAt));
+  if (rows.length === 0) return byOrder;
+  const [contents, items] = await Promise.all([
+    db
+      .select({ shipmentId: shipmentItems.shipmentId, quantity: shipmentItems.quantity, name: orderItems.name, optionLabel: orderItems.optionLabel, option: orderItems.option })
+      .from(shipmentItems)
+      .innerJoin(orderItems, eq(orderItems.id, shipmentItems.orderItemId))
+      .where(inArray(shipmentItems.shipmentId, rows.map((row) => row.id)))
+      .orderBy(asc(orderItems.name), asc(orderItems.option)),
+    merchOf([...new Set(rows.map((row) => row.orderId))]),
+  ]);
+  for (const row of rows) {
+    const own = contents.filter((c) => c.shipmentId === row.id).map((c) => ({ label: merchLabel(c), quantity: c.quantity }));
+    const list = byOrder.get(row.orderId) ?? [];
+    list.push({
+      id: row.id,
+      number: list.length + 1,
+      fee: row.fee,
+      name: row.name,
+      phone: row.phone,
+      address: row.address,
+      subdistrict: row.subdistrict,
+      district: row.district,
+      province: row.province,
+      postcode: row.postcode,
+      carrier: row.carrier,
+      trackingNo: row.trackingNo,
+      shippedAt: row.shippedAt?.toISOString() ?? null,
+      items: own.length ? own : (items.get(row.orderId) ?? []).map((m) => ({ label: merchLabel(m), quantity: m.quantity })),
+    });
+    byOrder.set(row.orderId, list);
+  }
+  return byOrder;
 }
+
+/** The parcels' fees together */
+export const shippingTotal = (shipments: OrderShipment[]) => shipments.reduce((n, s) => n + s.fee, 0);
 
 export type OrderView = {
   id: string;
@@ -312,8 +359,8 @@ export type OrderView = {
   /** Who each ticket is for, as typed at checkout; fewer than `quantity` until the buyer has filled them in */
   attendees: Attendee[];
   merch: OrderMerch[];
-  /** Null: the merchandise, if any, is picked up at the event */
-  shipment: OrderShipment | null;
+  /** The parcels it is posted as; empty when it is picked up at the event */
+  shipments: OrderShipment[];
 };
 
 type OrderRow = { order: typeof orders.$inferSelect; event: typeof events.$inferSelect; zone: typeof ticketZones.$inferSelect | null };
@@ -334,10 +381,10 @@ export async function getOrder(orderId: string, userId: string): Promise<OrderVi
   return orderView(row, merch.get(orderId), shipments.get(orderId));
 }
 
-function orderView({ order, event, zone }: OrderRow, merch: OrderMerch[] = [], shipment: OrderShipment | null = null): OrderView {
+function orderView({ order, event, zone }: OrderRow, merch: OrderMerch[] = [], shipments: OrderShipment[] = []): OrderView {
   return {
     merch,
-    shipment,
+    shipments,
     id: order.id,
     code: order.code,
     status: order.status as OrderView["status"],

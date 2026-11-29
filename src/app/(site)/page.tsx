@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { InformationCircleIcon, Leaf01Icon, SparklesIcon } from "@hugeicons/core-free-icons";
+import { InformationCircleIcon, Leaf01Icon, ShoppingBag01Icon, SparklesIcon } from "@hugeicons/core-free-icons";
 import { BannerCarousel } from "@/components/banner-carousel";
 import { DbStatusDot, DbStatusDotFallback } from "@/components/db-status";
 import { DotMatrixLoader } from "@/components/dot-matrix-loader";
@@ -10,13 +10,14 @@ import { Icon } from "@/components/icon";
 import { SectionHeader } from "@/components/section-header";
 import { TextAnimate, animateSteps } from "@/components/text-animate";
 import { Hint } from "@/components/ui/hint";
-import { BANNERS } from "@/lib/banners";
-import { EventCardSkeleton } from "@/components/skeletons";
-import { getFeaturedEvents } from "@/lib/events";
+import { getBanners } from "@/lib/banners";
+import { MerchCard } from "@/components/merch-card";
+import { BannerSkeleton, EventCardSkeleton, MerchCardSkeleton } from "@/components/skeletons";
+import { getFeaturedEvents, getMerchShowcase } from "@/lib/events";
 
 const WELCOME = "ยินดีต้อนรับสู่";
 const SITE_NAME = "JoinTix";
-const DESCRIPTION = "ลงทะเบียนงานเลี้ยงรุ่น ซื้อบัตรและเสื้อรุ่น รับ QR เข้างานทางอีเมล ใช้โทเคนแทนเงินสดทั้งงาน";
+const DESCRIPTION = "ระบบขายบัตรอีเวนต์ครบวงจร ซื้อบัตรพร้อมสินค้า จ่ายด้วยพร้อมเพย์ รับ QR เข้างานทางอีเมล ใช้โทเคนแทนเงินสดภายในงาน";
 /** After the status pill above it (the .stagger entrance: 80ms + 55ms) */
 const HERO_START = 0.135;
 // The welcome block's timeline: heading letters, then the description's words, then the buttons
@@ -80,7 +81,9 @@ export default function Home() {
         </div>
       </section>
 
-      <BannerCarousel banners={BANNERS} />
+      <Suspense fallback={<BannerSkeleton />}>
+        <Banners />
+      </Suspense>
 
       <section className="flex justify-center px-3">
         <div className="w-full max-w-5xl">
@@ -98,8 +101,55 @@ export default function Home() {
           </Suspense>
         </div>
       </section>
+
+      <Suspense
+        fallback={
+          <MerchSection>
+            {Array.from({ length: 4 }, (_, i) => (
+              <li key={i}>
+                <MerchCardSkeleton />
+              </li>
+            ))}
+          </MerchSection>
+        }
+      >
+        <MerchShowcase />
+      </Suspense>
     </main>
   );
+}
+
+/** สินค้าในงาน's frame: the title row and the grid, the same as อีเวนต์แนะนำ above it */
+function MerchSection({ children }: { children: React.ReactNode }) {
+  return (
+    <section className="mt-10 flex justify-center px-3 sm:mt-14">
+      <div className="w-full max-w-5xl">
+        <SectionHeader icon={ShoppingBag01Icon} title="สินค้าในงาน" subtitle="Event merch" href="/events" />
+        <ul className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">{children}</ul>
+      </div>
+    </section>
+  );
+}
+
+/** A few pieces from each event on sale (lib/events.ts, cached); no section at all when no event sells any */
+async function MerchShowcase() {
+  const items = await getMerchShowcase();
+  if (items.length === 0) return null;
+  return (
+    <MerchSection>
+      {items.map((item, i) => (
+        <li key={item.id} className="reveal" style={{ "--i": i } as React.CSSProperties}>
+          <MerchCard item={item} />
+        </li>
+      ))}
+    </MerchSection>
+  );
+}
+
+/** The sliding banners, from หลังบ้าน → แบนเนอร์หน้าแรก (lib/banners.ts, cached); no section when none is switched on */
+async function Banners() {
+  const banners = await getBanners();
+  return banners.length ? <BannerCarousel banners={banners} /> : null;
 }
 
 /** From the database (lib/events.ts, cached), so หลังบ้าน decides what's here */
