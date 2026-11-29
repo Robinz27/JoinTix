@@ -8,7 +8,7 @@ import { num } from "@/lib/format";
 
 export const metadata: Metadata = {
   title: "อีเวนต์ทั้งหมด",
-  description: "อีเวนต์ งานเลี้ยงรุ่น และคอนเสิร์ตทั้งหมดบน JoinTix ค้นหาและซื้อบัตรได้ทันที",
+  description: "อีเวนต์ทั้งหมดบน JoinTix ค้นหาและซื้อบัตรได้ทันที",
 };
 
 export default function EventsPage() {

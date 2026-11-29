@@ -121,7 +121,7 @@ export default async function MemberOrdersPage({ params, searchParams }: PagePro
                 <div className="border-t border-border px-4 py-3 sm:px-5">
                   <p className="mb-2 flex items-center gap-1 text-2xs text-muted-foreground">
                     <InlineIcon icon={Package01Icon} />
-                    สินค้า{order.status === "paid" ? ` · ${order.shipment ? "จัดส่ง" : "รับที่งาน"}` : ""}
+                    สินค้า{order.status === "paid" ? ` · ${order.shipments.length ? (order.shipments.length > 1 ? `จัดส่ง ${order.shipments.length} ที่อยู่` : "จัดส่ง") : "รับที่งาน"}` : ""}
                   </p>
                   <ul className="space-y-1 text-sm">
                     {order.merch.map((item) => (
@@ -131,7 +131,7 @@ export default async function MemberOrdersPage({ params, searchParams }: PagePro
                         </span>
                         <span className="text-2xs text-muted-foreground tabular-nums">
                           {bahtOrFree(item.unitPrice * item.quantity)}
-                          {order.status === "paid" && !order.shipment && (item.pickedUpAt ? ` · รับแล้ว ${at(item.pickedUpAt)}` : " · ยังไม่รับ")}
+                          {order.status === "paid" && order.shipments.length === 0 && (item.pickedUpAt ? ` · รับแล้ว ${at(item.pickedUpAt)}` : " · ยังไม่รับ")}
                         </span>
                       </li>
                     ))}
@@ -139,29 +139,30 @@ export default async function MemberOrdersPage({ params, searchParams }: PagePro
                 </div>
               )}
 
-              {order.shipment && (
-                <div className="border-t border-border px-4 py-3 text-sm sm:px-5">
+              {order.shipments.map((parcel) => (
+                <div key={parcel.id} className="border-t border-border px-4 py-3 text-sm sm:px-5">
                   <p className="mb-1 flex items-center gap-1 text-2xs text-muted-foreground">
                     <InlineIcon icon={DeliveryTruck01Icon} />
-                    จัดส่ง · ค่าส่ง {bahtOrFree(order.shipment.fee)}
+                    จัดส่ง{order.shipments.length > 1 ? ` กล่องที่ ${parcel.number} จาก ${order.shipments.length}` : ""} · ค่าส่ง {bahtOrFree(parcel.fee)}
                   </p>
                   <p className="break-words text-foreground">
-                    {order.shipment.name} · <span className="tabular-nums">{order.shipment.phone}</span>
+                    {parcel.name} · <span className="tabular-nums">{parcel.phone}</span>
                   </p>
-                  <p className="break-words text-xs text-muted-foreground">{addressLine(order.shipment)}</p>
+                  <p className="break-words text-xs text-muted-foreground">{addressLine(parcel)}</p>
+                  {order.shipments.length > 1 && <p className="break-words text-xs text-muted-foreground">{parcel.items.map((i) => `${i.label} × ${i.quantity}`).join(", ")}</p>}
                   <p className="mt-1 text-xs">
-                    {order.shipment.shippedAt ? (
+                    {parcel.shippedAt ? (
                       <>
-                        <Badge tone="good">ส่งแล้ว</Badge> <span className="text-muted-foreground">{at(order.shipment.shippedAt)}</span>{" "}
-                        {order.shipment.carrier && <span className="text-foreground">{order.shipment.carrier}</span>}{" "}
-                        {order.shipment.trackingNo && <span className="font-mono text-foreground">{order.shipment.trackingNo}</span>}
+                        <Badge tone="good">ส่งแล้ว</Badge> <span className="text-muted-foreground">{at(parcel.shippedAt)}</span>{" "}
+                        {parcel.carrier && <span className="text-foreground">{parcel.carrier}</span>}{" "}
+                        {parcel.trackingNo && <span className="font-mono text-foreground">{parcel.trackingNo}</span>}
                       </>
                     ) : (
                       <Badge tone="warn">รอจัดส่ง</Badge>
                     )}
                   </p>
                 </div>
-              )}
+              ))}
             </article>
           ))}
         </div>

@@ -88,7 +88,9 @@ export function DoorPicker({
   };
 
   return (
-    <div ref={box} className="relative min-w-0 flex-1">
+    // At least 18rem (or the whole row on a phone): in a wrapping row, flex-1 alone let the counters beside it squeeze
+    // the picker down to just the poster instead of moving to the next line
+    <div ref={box} className="relative min-w-[min(100%,18rem)] flex-1">
       <p id={`${ids}-label`} className="mb-1.5 text-2xs text-muted-foreground">
         {label}
       </p>

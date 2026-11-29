@@ -19,11 +19,16 @@ export function getDb() {
 }
 
 /** Whether the database answers a trivial query, and why not if it doesn't. */
-export async function checkConnection(): Promise<{ ok: boolean; error?: string }> {
+/**
+ * Whether the database answers. The reason it doesn't goes to the server log only: a driver's message can name the
+ * database host or user, and the answer is shown to every visitor (the home page dot, /api/health)
+ */
+export async function checkConnection(): Promise<{ ok: boolean }> {
   try {
     await getDb().execute(sql`select 1`);
     return { ok: true };
   } catch (error) {
-    return { ok: false, error: error instanceof Error ? error.message : String(error) };
+    console.error("[db] connection check failed", error);
+    return { ok: false };
   }
 }

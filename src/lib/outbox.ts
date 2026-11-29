@@ -2,11 +2,12 @@ import { addressLine, attendeeName, merchLabel } from "@/lib/event-fields";
 import { and, asc, eq, isNull, lt, sql } from "drizzle-orm";
 import QRCode from "qrcode";
 import { getDb } from "@/db";
-import { events, orderItems, orderShipments, orders, outbox, ticketZones, tickets, user } from "@/db/schema";
+import { events, orderItems, orders, outbox, ticketZones, tickets, user } from "@/db/schema";
 import { audit } from "@/lib/audit";
 import { button, escape, layout, sendMail } from "@/lib/mail";
 import { mapsLink } from "@/lib/map";
 import { bahtOrFree } from "@/lib/format";
+import { shipmentsOf, shippingTotal } from "@/lib/orders";
 
 // The outbox (HANDOFF section 7): work that follows a payment but mustn't slow it down or fail it, done
 // after the response (after() in app/actions/orders.ts) and again on the next pass if it failed. Jobs:
@@ -63,11 +64,13 @@ async function sendTicketEmail(orderId: string) {
     .where(eq(orders.id, orderId))
     .limit(1);
   if (!row) return;
-  const [list, merch, [shipment]] = await Promise.all([
+  const [list, merch, parcelsByOrder] = await Promise.all([
     db.select().from(tickets).where(eq(tickets.orderId, orderId)).orderBy(asc(tickets.seq)),
     db.select().from(orderItems).where(eq(orderItems.orderId, orderId)).orderBy(asc(orderItems.name), asc(orderItems.option)),
-    db.select().from(orderShipments).where(eq(orderShipments.orderId, orderId)).limit(1),
+    shipmentsOf([orderId]),
   ]);
+  // The parcels it is posted as (several when it goes to friends at different addresses); none: picked up at the event
+  const parcels = parcelsByOrder.get(orderId) ?? [];
   const { order, event, zone, buyer } = row;
   const site = (process.env.BETTER_AUTH_URL || "http://localhost:3000").replace(/\/$/, "");
   const when = `${dateFormat.format(event.startsAt)} เวลา ${timeFormat.format(event.startsAt)} น. (ประตูเปิด ${timeFormat.format(event.doorsAt)} น.)`;
@@ -87,11 +90,14 @@ async function sendTicketEmail(orderId: string) {
           ["จำนวน", `${order.quantity} ใบ × ${bahtOrFree(order.unitPrice)}`],
         ] as [string, string][])
       : ([["บัตร", "ไม่ได้ซื้อบัตร (สินค้าอย่างเดียว)"]] as [string, string][])),
-    ...merch.map((s): [string, string] => [merchLabel(s), `${s.quantity} ชิ้น × ${bahtOrFree(s.unitPrice)}${shipment ? "" : " (รับที่หน้างาน)"}`]),
-    ...(shipment
+    ...merch.map((s): [string, string] => [merchLabel(s), `${s.quantity} ชิ้น × ${bahtOrFree(s.unitPrice)}${parcels.length ? "" : " (รับที่หน้างาน)"}`]),
+    ...(parcels.length
       ? ([
-          ["ค่าจัดส่ง", bahtOrFree(shipment.fee)],
-          ["จัดส่งถึง", `${shipment.name} · ${shipment.phone} · ${addressLine(shipment)}`],
+          ["ค่าจัดส่ง", parcels.length > 1 ? `${bahtOrFree(shippingTotal(parcels))} (${parcels.length} กล่อง)` : bahtOrFree(shippingTotal(parcels))],
+          ...parcels.map((p): [string, string] => [
+            parcels.length > 1 ? `จัดส่งกล่องที่ ${p.number}` : "จัดส่งถึง",
+            `${p.name} · ${p.phone} · ${addressLine(p)}${parcels.length > 1 ? ` (${p.items.map((i) => `${i.label} × ${i.quantity}`).join(", ")})` : ""}`,
+          ]),
         ] as [string, string][])
       : []),
     ["ยอดชำระ", bahtOrFree(order.total)],

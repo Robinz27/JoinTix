@@ -134,7 +134,7 @@ async function Tickets({ searchParams }: Pick<PageProps<"/tickets">, "searchPara
 
                 {group.merch.length > 0 && (
                   <ul className="space-y-1 border-t border-border px-4 py-3 text-xs sm:px-5">
-                    {!group.shipment && group.merch.some((item) => !item.pickedUpAt) && (
+                    {group.shipments.length === 0 && group.merch.some((item) => !item.pickedUpAt) && (
                       <li className="flex items-center justify-between gap-3 pb-1.5">
                         <span className="text-muted-foreground">{group.tickets.length ? "รับสินค้าที่หน้างานด้วย QR บัตรใบไหนก็ได้ของคำสั่งซื้อนี้ หรือ" : "รับสินค้าที่หน้างานด้วย"} QR คำสั่งซื้อ</span>
                         <TicketQrButton secret={group.code} code={group.code} title={group.event.title} label="QR รับสินค้า" used={false} />
@@ -148,21 +148,33 @@ async function Tickets({ searchParams }: Pick<PageProps<"/tickets">, "searchPara
                             {merchLabel(item)} × {item.quantity}
                           </span>
                         </span>
-                        <span className="shrink-0 text-muted-foreground">{group.shipment ? (group.shipment.shippedAt ? "ส่งแล้ว" : "รอจัดส่ง") : item.pickedUpAt ? "รับแล้ว" : "รับที่หน้างาน"}</span>
+                        <span className="shrink-0 text-muted-foreground">
+                          {group.shipments.length
+                            ? group.shipments.every((s) => s.shippedAt)
+                              ? "ส่งแล้ว"
+                              : group.shipments.some((s) => s.shippedAt)
+                                ? "ส่งแล้วบางกล่อง"
+                                : "รอจัดส่ง"
+                            : item.pickedUpAt
+                              ? "รับแล้ว"
+                              : "รับที่หน้างาน"}
+                        </span>
                       </li>
                     ))}
-                    {group.shipment && (
-                      <li className="pt-1 text-muted-foreground">
+                    {group.shipments.map((parcel) => (
+                      <li key={parcel.id} className="min-w-0 pt-1 break-words text-muted-foreground">
                         <p>
-                          ส่งถึง {group.shipment.name} · {addressLine(group.shipment)}
+                          {group.shipments.length > 1 && <span className="font-medium text-foreground">กล่องที่ {parcel.number} · {parcel.shippedAt ? "ส่งแล้ว" : "รอจัดส่ง"} · </span>}
+                          ส่งถึง {parcel.name} · {addressLine(parcel)}
                         </p>
-                        {group.shipment.trackingNo && (
+                        {group.shipments.length > 1 && <p>{parcel.items.map((i) => `${i.label} × ${i.quantity}`).join(", ")}</p>}
+                        {parcel.trackingNo && (
                           <p className="text-foreground">
-                            เลขพัสดุ {group.shipment.carrier} <span className="font-mono">{group.shipment.trackingNo}</span>
+                            เลขพัสดุ {parcel.carrier} <span className="font-mono">{parcel.trackingNo}</span>
                           </p>
                         )}
                       </li>
-                    )}
+                    ))}
                   </ul>
                 )}
 

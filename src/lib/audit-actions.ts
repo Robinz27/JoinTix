@@ -41,6 +41,10 @@ export const AUDIT_ACTIONS = {
   "event.duplicate": { group: "event", label: "ทำสำเนาอีเวนต์", tone: "muted" },
   "event.delete": { group: "event", label: "ลบอีเวนต์", tone: "danger" },
 
+  "banner.create": { group: "event", label: "เพิ่มแบนเนอร์หน้าแรก", tone: "good" },
+  "banner.update": { group: "event", label: "แก้ไขแบนเนอร์หน้าแรก", tone: "muted" },
+  "banner.delete": { group: "event", label: "ลบแบนเนอร์หน้าแรก", tone: "danger" },
+
   "merch.save": { group: "merch", label: "บันทึกสินค้า", tone: "muted" },
   "shipment.ship": { group: "merch", label: "บันทึกจัดส่ง", tone: "good" },
   "shipment.unship": { group: "merch", label: "ยกเลิกสถานะส่งแล้ว", tone: "warn" },
@@ -104,6 +108,7 @@ export const TARGET_TYPES: Record<string, string> = {
   event: "อีเวนต์",
   zone: "โซนบัตร",
   merch: "สินค้า",
+  banner: "แบนเนอร์",
   shipment: "การจัดส่ง",
   order: "คำสั่งซื้อ",
   ticket: "บัตร",
@@ -125,6 +130,7 @@ export function targetHref(row: { targetType: string; targetId: string; targetLa
   if (!id) return null;
   if (type === "user") return `/admin/users/${encodeURIComponent(id)}`;
   if (type === "role") return "/admin/roles";
+  if (type === "banner") return "/admin/banners";
   if (type === "event") return `/admin/events/${id}`;
   if (type === "shop") return `/admin/shops/${id}`;
   if (!eventId) return null;

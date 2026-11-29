@@ -5,7 +5,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: { default: "JoinTix", template: "%s - JoinTix" },
-  description: "ลงทะเบียนงานเลี้ยงรุ่น ซื้อบัตรและเสื้อรุ่น รับ QR เข้างาน ใช้โทเคนแทนเงินสดในงาน",
+  description: "ระบบขายบัตรอีเวนต์ครบวงจร ซื้อบัตรพร้อมสินค้า จ่ายด้วยพร้อมเพย์ รับ QR เข้างานทางอีเมล ใช้โทเคนแทนเงินสดภายในงาน",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

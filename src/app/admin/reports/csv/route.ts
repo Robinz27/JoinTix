@@ -2,7 +2,7 @@ import { merchLabel } from "@/lib/event-fields";
 import { getAdminEvent } from "@/lib/admin-events";
 import { audit } from "@/lib/audit";
 import { csvResponse } from "@/lib/csv";
-import { merchOf, shipmentsOf } from "@/lib/orders";
+import { merchOf, shipmentsOf, shippingTotal } from "@/lib/orders";
 import { can } from "@/lib/permissions";
 import { eventReport, orderRows, saleRows, tokenRows } from "@/lib/reports";
 import { getAdminAccess } from "@/lib/session";
@@ -60,8 +60,8 @@ export async function GET(request: Request) {
           r.quantity,
           r.unitPrice,
           (merch.get(r.id) ?? []).map((s) => `${merchLabel(s)} x${s.quantity}`).join(", "),
-          merch.get(r.id)?.length ? (shipments.has(r.id) ? "จัดส่ง" : "รับที่งาน") : "",
-          shipments.get(r.id)?.fee ?? 0,
+          merch.get(r.id)?.length ? (shipments.get(r.id)?.length ? `จัดส่ง ${shipments.get(r.id)!.length} ที่อยู่` : "รับที่งาน") : "",
+          shippingTotal(shipments.get(r.id) ?? []),
           r.total,
           r.tokens,
         ]),

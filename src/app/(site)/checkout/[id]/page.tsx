@@ -6,7 +6,7 @@ import QRCode from "qrcode";
 import { CheckoutPanel, type CheckoutPay } from "@/components/checkout-panel";
 import { EventPageSkeleton } from "@/components/skeletons";
 import { FadeImage } from "@/components/ui/fade-image";
-import { getOrder } from "@/lib/orders";
+import { getOrder, shippingTotal } from "@/lib/orders";
 import { latestPayment, paySettings } from "@/lib/payments";
 import { isPromptPayTarget, maskPromptPay, promptPayPayload } from "@/lib/promptpay";
 import { isRemote } from "@/lib/poster";
@@ -101,18 +101,23 @@ async function Checkout({ params }: Pick<PageProps<"/checkout/[id]">, "params">)
             {order.merch.length > 0 && (
               <div className="flex justify-between gap-3">
                 <dt className="shrink-0 text-muted-foreground">การรับสินค้า</dt>
-                <dd className="text-right text-foreground">{order.shipment ? `จัดส่ง ${bahtOrFree(order.shipment.fee)}` : "รับที่หน้างาน"}</dd>
-              </div>
-            )}
-            {order.shipment && (
-              <div className="flex justify-between gap-3">
-                <dt className="shrink-0 text-muted-foreground">ส่งถึง</dt>
                 <dd className="text-right text-foreground">
-                  {order.shipment.name} · {order.shipment.phone}
-                  <span className="block text-xs text-muted-foreground">{addressLine(order.shipment)}</span>
+                  {order.shipments.length === 0
+                    ? "รับที่หน้างาน"
+                    : `จัดส่ง${order.shipments.length > 1 ? ` ${order.shipments.length} ที่อยู่` : ""} ${bahtOrFree(shippingTotal(order.shipments))}`}
                 </dd>
               </div>
             )}
+            {order.shipments.map((parcel) => (
+              <div key={parcel.id} className="flex justify-between gap-3">
+                <dt className="shrink-0 text-muted-foreground">{order.shipments.length > 1 ? `กล่องที่ ${parcel.number}` : "ส่งถึง"}</dt>
+                <dd className="min-w-0 text-right break-words text-foreground">
+                  {parcel.name} · {parcel.phone}
+                  <span className="block text-xs text-muted-foreground">{addressLine(parcel)}</span>
+                  {order.shipments.length > 1 && <span className="block text-xs text-muted-foreground">{parcel.items.map((i) => `${i.label} × ${i.quantity}`).join(", ")}</span>}
+                </dd>
+              </div>
+            ))}
             {order.tokens > 0 && (
               <div className="flex justify-between gap-3 text-muted-foreground">
                 <dt>ได้รับโทเคน{order.quantity > 1 ? ` (ใบละ ${(order.tokens / order.quantity).toLocaleString("th-TH")})` : ""}</dt>

@@ -7,10 +7,10 @@ import { saveShipped, undoShipped } from "@/app/actions/shipments";
 import { Notice } from "@/components/admin/form";
 import { Badge, card, input, pill, pillPrimary } from "@/components/admin/ui";
 import { Icon } from "@/components/icon";
-import { addressLine, merchLabel } from "@/lib/event-fields";
+import { addressLine } from "@/lib/event-fields";
 import type { ShipmentRow } from "@/lib/shipments";
 
-// One order to post: who it goes to, what's in it, and the tracking number once it has gone
+// One parcel to post (an order may have several): who it goes to, what's in it, and the tracking number once it has gone
 
 export function ShipmentCard({ shipment }: { shipment: ShipmentRow }) {
   const [carrier, setCarrier] = useState(shipment.carrier);
@@ -22,7 +22,10 @@ export function ShipmentCard({ shipment }: { shipment: ShipmentRow }) {
   return (
     <li className={`${card} space-y-3 p-4 sm:p-5`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="font-mono text-xs text-muted-foreground">{shipment.code}</p>
+        <p className="font-mono text-xs text-muted-foreground">
+          {shipment.code}
+          {shipment.parcels > 1 && <span className="ml-1.5 font-sans">กล่อง {shipment.number}/{shipment.parcels}</span>}
+        </p>
         <Badge tone={shipped ? "good" : "warn"}>{shipped ? "ส่งแล้ว" : "รอจัดส่ง"}</Badge>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -34,9 +37,9 @@ export function ShipmentCard({ shipment }: { shipment: ShipmentRow }) {
           {shipment.buyer !== shipment.name && <p className="mt-1 text-2xs text-muted-foreground">ผู้สั่งซื้อ {shipment.buyer}</p>}
         </div>
         <ul className="min-w-0 space-y-0.5 text-sm text-foreground">
-          {shipment.merch.map((item) => (
-            <li key={item.id}>
-              {merchLabel(item)} × {item.quantity}
+          {shipment.items.map((item) => (
+            <li key={item.label}>
+              {item.label} × {item.quantity}
             </li>
           ))}
         </ul>
@@ -48,14 +51,14 @@ export function ShipmentCard({ shipment }: { shipment: ShipmentRow }) {
         <button
           type="button"
           disabled={working}
-          onClick={() => start(async () => setState(await saveShipped(shipment.orderId, carrier, tracking)))}
+          onClick={() => start(async () => setState(await saveShipped(shipment.id, carrier, tracking)))}
           className={`${pillPrimary} max-sm:w-full max-sm:justify-center`}
         >
           <Icon icon={working ? Loading03Icon : DeliveryTruck01Icon} className={`size-4 ${working ? "animate-spin" : ""}`} />
           {shipped ? "บันทึกเลขพัสดุ" : "บันทึกว่าส่งแล้ว"}
         </button>
         {shipped && (
-          <button type="button" disabled={working} onClick={() => start(() => undoShipped(shipment.orderId))} className={`${pill} max-sm:w-full max-sm:justify-center`}>
+          <button type="button" disabled={working} onClick={() => start(() => undoShipped(shipment.id))} className={`${pill} max-sm:w-full max-sm:justify-center`}>
             <Icon icon={Undo02Icon} className="size-4" />
             ยังไม่ได้ส่ง
           </button>

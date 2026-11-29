@@ -158,7 +158,8 @@ export type MemberOrder = {
   /** Null for merchandise only */
   zone: string | null;
   merch: OrderMerch[];
-  shipment: OrderShipment | null;
+  /** The parcels it is posted as; empty when picked up at the event */
+  shipments: OrderShipment[];
   tickets: MemberTicket[];
 };
 
@@ -200,7 +201,7 @@ export async function memberOrders(userId: string): Promise<MemberOrder[]> {
     event: { id: order.eventId, title, startsAt: startsAt.toISOString() },
     zone,
     merch: merch.get(order.id) ?? [],
-    shipment: shipments.get(order.id) ?? null,
+    shipments: shipments.get(order.id) ?? [],
     tickets: ticketRows
       .filter((t) => t.orderId === order.id)
       .map((t) => ({ id: t.id, code: t.code, seq: t.seq, status: t.status as MemberTicket["status"], checkedInAt: t.checkedInAt?.toISOString() ?? null, checkedInBy: t.checkedInBy })),

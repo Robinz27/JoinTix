@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { getDb } from "@/db";
 import { adminRoles, auditLogs, user } from "@/db/schema";
 import type { AuditAction, AuditChange } from "@/lib/audit-actions";
+import { reportedIp } from "@/lib/client-ip";
 import { getAdminAccess, getSession } from "@/lib/session";
 
 // ประวัติการใช้งาน (หลังบ้าน /admin/logs): the one way anything writes to audit_logs. Server only.
@@ -94,9 +95,8 @@ async function origin(given?: Headers | null): Promise<{ ip: string | null; user
       return { ip: null, userAgent: null };
     }
   }
-  const forwarded = h.get("x-forwarded-for")?.split(",")[0]?.trim();
-  const ip = forwarded || h.get("x-real-ip") || h.get("cf-connecting-ip") || null;
-  return { ip: ip?.slice(0, 64) ?? null, userAgent: h.get("user-agent")?.slice(0, 400) ?? null };
+  // The trusted proxy header when CLIENT_IP_HEADER names one (lib/rate-limit.ts), else what the request claims
+  return { ip: reportedIp(h), userAgent: h.get("user-agent")?.slice(0, 400) ?? null };
 }
 
 /** The row an entry becomes */

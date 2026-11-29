@@ -1,10 +1,10 @@
 "use server";
 
-import { and, asc, count, eq, sql } from "drizzle-orm";
+import { and, asc, count, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { notFound, redirect } from "next/navigation";
 import { refresh } from "next/cache";
 import { getDb } from "@/db";
-import { events, shopItems, shopSales, shopStaff, shops, user } from "@/db/schema";
+import { adminRoles, events, shopItems, shopSales, shopStaff, shops, user } from "@/db/schema";
 import type { AdminFormState } from "@/lib/form";
 import { adjustTokens, findCustomer, recentSales, shopRole, recentTopUps, sell, topUp, undoTopUp, voidSale, type CustomerAnswer, type SaleAnswer, type SaleEntry, type SaleLine, type TopUpEntry } from "@/lib/shops";
 import { audit, auditQuery, changesOf } from "@/lib/audit";
@@ -202,6 +202,63 @@ export async function deleteShopItem(itemId: string) {
 }
 
 /** คนของร้าน: found by email, any account at all. Owners are named from หลังบ้าน; an owner adds their own staff */
+/** One account in the เพิ่มเจ้าของร้าน / เพิ่มพนักงาน picker (components/admin/account-picker.tsx) */
+export type ShopPerson = {
+  id: string;
+  name: string;
+  email: string;
+  /** The last 4 digits only: enough to tell two of the same name apart, without handing out numbers */
+  phoneEnd: string;
+  /** หลังบ้าน role ("Super admin", "ผู้จัดงาน"…), or null for a customer */
+  staffRole: string | null;
+  /** What they already are at this shop */
+  here: "owner" | "staff" | null;
+  /** Other shops of the same event they work at */
+  otherShops: string[];
+};
+
+/**
+ * ค้นหาบัญชี for adding an owner or staff to a shop: by name, email or phone, at least 2 characters, at most 8 people,
+ * an exact email first. Only หลังบ้าน's shop managers may look, the same as who may add (addShopStaff)
+ */
+export async function findShopPeople(shopId: string, query: string): Promise<ShopPerson[]> {
+  const { manager } = await shopAccess(shopId, "owner");
+  if (!manager) notFound();
+  const q = String(query ?? "").trim().slice(0, 80);
+  if (q.length < 2) return [];
+  const db = getDb();
+  const [shop] = await db.select({ eventId: shops.eventId }).from(shops).where(eq(shops.id, shopId)).limit(1);
+  if (!shop) return [];
+  const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+  const digits = q.replace(/\D/g, "");
+  const rows = await db
+    .select({ id: user.id, name: user.name, email: user.email, phone: user.phone, role: user.role, roleName: adminRoles.name })
+    .from(user)
+    .leftJoin(adminRoles, eq(adminRoles.id, user.adminRoleId))
+    .where(or(ilike(user.name, like), ilike(user.email, like), digits.length >= 3 ? ilike(user.phone, `%${digits}%`) : undefined))
+    .orderBy(sql`(lower(${user.email}) = ${q.toLowerCase()}) desc`, asc(user.name))
+    .limit(8);
+  if (rows.length === 0) return [];
+  const ids = rows.map((r) => r.id);
+  const memberships = await db
+    .select({ userId: shopStaff.userId, shopId: shopStaff.shopId, role: shopStaff.role, shopName: shops.name })
+    .from(shopStaff)
+    .innerJoin(shops, eq(shops.id, shopStaff.shopId))
+    .where(and(inArray(shopStaff.userId, ids), eq(shops.eventId, shop.eventId)));
+  return rows.map((r) => {
+    const mine = memberships.filter((m) => m.userId === r.id);
+    return {
+      id: r.id,
+      name: r.name,
+      email: r.email,
+      phoneEnd: (r.phone ?? "").replace(/\D/g, "").slice(-4),
+      staffRole: r.role === "super_admin" ? "Super admin" : (r.roleName ?? null),
+      here: (mine.find((m) => m.shopId === shopId)?.role as "owner" | "staff" | undefined) ?? null,
+      otherShops: mine.filter((m) => m.shopId !== shopId).map((m) => m.shopName),
+    };
+  });
+}
+
 export async function addShopStaff(_: AdminFormState, form: FormData): Promise<AdminFormState> {
   const shopId = formText(form, "shopId");
   const { manager } = await shopAccess(shopId, "owner");
@@ -329,6 +386,7 @@ export async function chargeAtTill(input: { shopId: string; scanned: string; lin
 
 export async function voidAtTill(shopId: string, saleId: string): Promise<{ error?: string }> {
   const { user: me } = await tillAccess(shopId);
+  if (!isUuid(saleId)) return { error: "ไม่พบรายการนี้" };
   // Only a sale of this very shop: having one till doesn't reach another's
   const [sale] = await getDb()
     .select({ id: shopSales.id })

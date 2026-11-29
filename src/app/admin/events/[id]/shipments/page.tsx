@@ -54,7 +54,7 @@ export default async function EventShipments({ params, searchParams }: PageProps
       ) : (
         <ul className="space-y-3">
           {rows.map((row) => (
-            <ShipmentCard key={row.orderId} shipment={row} />
+            <ShipmentCard key={row.id} shipment={row} />
           ))}
         </ul>
       )}

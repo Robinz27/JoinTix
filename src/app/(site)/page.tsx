@@ -10,14 +10,14 @@ import { Icon } from "@/components/icon";
 import { SectionHeader } from "@/components/section-header";
 import { TextAnimate, animateSteps } from "@/components/text-animate";
 import { Hint } from "@/components/ui/hint";
-import { BANNERS } from "@/lib/banners";
+import { getBanners } from "@/lib/banners";
 import { MerchCard } from "@/components/merch-card";
-import { EventCardSkeleton, MerchCardSkeleton } from "@/components/skeletons";
+import { BannerSkeleton, EventCardSkeleton, MerchCardSkeleton } from "@/components/skeletons";
 import { getFeaturedEvents, getMerchShowcase } from "@/lib/events";
 
 const WELCOME = "ยินดีต้อนรับสู่";
 const SITE_NAME = "JoinTix";
-const DESCRIPTION = "ลงทะเบียนงานเลี้ยงรุ่น ซื้อบัตรและเสื้อรุ่น รับ QR เข้างานทางอีเมล ใช้โทเคนแทนเงินสดทั้งงาน";
+const DESCRIPTION = "ระบบขายบัตรอีเวนต์ครบวงจร ซื้อบัตรพร้อมสินค้า จ่ายด้วยพร้อมเพย์ รับ QR เข้างานทางอีเมล ใช้โทเคนแทนเงินสดภายในงาน";
 /** After the status pill above it (the .stagger entrance: 80ms + 55ms) */
 const HERO_START = 0.135;
 // The welcome block's timeline: heading letters, then the description's words, then the buttons
@@ -81,7 +81,9 @@ export default function Home() {
         </div>
       </section>
 
-      <BannerCarousel banners={BANNERS} />
+      <Suspense fallback={<BannerSkeleton />}>
+        <Banners />
+      </Suspense>
 
       <section className="flex justify-center px-3">
         <div className="w-full max-w-5xl">
@@ -142,6 +144,12 @@ async function MerchShowcase() {
       ))}
     </MerchSection>
   );
+}
+
+/** The sliding banners, from หลังบ้าน → แบนเนอร์หน้าแรก (lib/banners.ts, cached); no section when none is switched on */
+async function Banners() {
+  const banners = await getBanners();
+  return banners.length ? <BannerCarousel banners={banners} /> : null;
 }
 
 /** From the database (lib/events.ts, cached), so หลังบ้าน decides what's here */

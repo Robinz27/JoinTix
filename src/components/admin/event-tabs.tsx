@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChartHistogramIcon, DeliveryTruck01Icon, InformationCircleIcon, Package01Icon, Store01Icon, Ticket02Icon, UserCheck01Icon, WorkHistoryIcon } from "@hugeicons/core-free-icons";
+import { CountBadge, useBadges } from "@/components/admin/badges";
 import { Icon, type IconSvgElement } from "@/components/icon";
 import { can, type AdminAccess, type Permission } from "@/lib/permissions";
 
@@ -23,6 +24,7 @@ const TABS: { path: string; label: string; icon: IconSvgElement; needs: Permissi
 
 export function EventTabs({ eventId, access }: { eventId: string; access: AdminAccess }) {
   const pathname = usePathname();
+  const { shipments } = useBadges();
   const base = `/admin/events/${eventId}`;
   const nav = useRef<HTMLElement>(null);
   // On a phone the tabs scroll sideways: keep the one you're on in view
@@ -46,6 +48,7 @@ export function EventTabs({ eventId, access }: { eventId: string; access: AdminA
           >
             <Icon icon={tab.icon} className="size-4" />
             {tab.label}
+            {tab.path === "/shipments" && <CountBadge count={shipments[eventId]} label="พัสดุรอจัดส่ง" />}
           </Link>
         );
       })}

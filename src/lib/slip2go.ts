@@ -37,7 +37,11 @@ const MESSAGES: Record<string, string> = {
 
 const digits = (v: unknown) => String(v ?? "").replace(/\D/g, "");
 
-/** Asks about one slip; never throws. `receiver` (PromptPay or account number) is checked by the service and again here */
+/**
+ * Asks about one slip; never throws. `receiver` (the event's PromptPay or account number) is checked here, by number
+ * only (matchesReceiver): not the account name, and not by Slip2Go's own checkReceiver, which turned down a real slip
+ * paid to a national-ID PromptPay (it compared against the linked bank account instead)
+ */
 export async function checkSlip(qr: string, receiver: string): Promise<SlipCheck> {
   if (!KEY) return { ok: false, code: "", http: 0, message: "ยังไม่ได้ตั้งค่าระบบตรวจสลิป", final: false };
   const want = digits(receiver);
@@ -46,7 +50,7 @@ export async function checkSlip(qr: string, receiver: string): Promise<SlipCheck
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${KEY}` },
       // No checkDuplicate: the unique index on payments is what stops a slip paying twice
-      body: JSON.stringify({ payload: { qrCode: qr, checkCondition: { checkDuplicate: false, ...(want ? { checkReceiver: [{ accountNumber: want }] } : {}) } } }),
+      body: JSON.stringify({ payload: { qrCode: qr, checkCondition: { checkDuplicate: false } } }),
       signal: AbortSignal.timeout(20_000),
     });
     const result = (await res.json().catch(() => null)) as { code?: unknown; message?: unknown; data?: SlipData } | null;
@@ -62,7 +66,11 @@ export async function checkSlip(qr: string, receiver: string): Promise<SlipCheck
   }
 }
 
-/** Slips show the receiver masked (xxx-x-x5480-x), so only the last 4 digits can be compared */
+/**
+ * The money went to this event's account: the receiver's PromptPay (phone, national ID…) or bank account number ends
+ * in the same 4 digits. Slips show it masked (xxxxxxxxx4421, xxx-x-x5480-x), so only the last 4 can be compared. The
+ * name on the account isn't checked
+ */
 function matchesReceiver(data: SlipData, want: string) {
   if (want.length < 4) return true;
   const last4 = want.slice(-4);

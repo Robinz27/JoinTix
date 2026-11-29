@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CheckmarkCircle02Icon, Invoice03Icon } from "@hugeicons/core-free-icons";
 import { SlipDecision } from "@/components/admin/slip-review";
+import { SlipThumb } from "@/components/admin/slip-view";
 import { Badge, Empty, PageHeader, card } from "@/components/admin/ui";
 import { TimeAgo } from "@/components/admin/relative-time";
 import { listPayments, type ReviewRow } from "@/lib/payments";
@@ -77,11 +78,8 @@ function SlipCard({ row, members }: { row: ReviewRow; members: boolean }) {
     // large screen are narrow, and a side-by-side picture left the details a sliver one letter wide
     <li className={`${card} @container min-w-0 p-4 sm:p-5`}>
       <div className="flex flex-col gap-4 @lg:flex-row">
-        <a href={slipUrl(row.slip)} target="_blank" rel="noreferrer" className="block shrink-0 self-center overflow-hidden rounded-xl border border-border bg-secondary @lg:self-start">
-          {/* A private picture behind a permission check: next/image's optimiser can't fetch it, so a plain <img> */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={slipUrl(row.slip)} alt={`สลิปของคำสั่งซื้อ ${row.order.code}`} className="h-64 w-40 object-cover object-top @lg:h-72 @lg:w-44" loading="lazy" />
-        </a>
+        {/* Opens full size over the page (zoom, drag), not in a new tab */}
+        <SlipThumb src={slipUrl(row.slip)} alt={`สลิปของคำสั่งซื้อ ${row.order.code}`} className="self-center @lg:self-start" />
         <div className="min-w-0 flex-1 space-y-3">
           <div className="flex flex-wrap items-center gap-2">
             <p className="text-xl font-semibold text-foreground tabular-nums">{baht(row.amount)}</p>

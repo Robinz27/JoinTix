@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Cancel01Icon, Home01Icon, Logout03Icon, Menu01Icon, ShieldUserIcon } from "@hugeicons/core-free-icons";
 import { navFor } from "@/components/admin/admin-nav";
+import { BadgesProvider, CountBadge, useBadges } from "@/components/admin/badges";
 import { Initials } from "@/components/admin/ui";
 import { useSignOut } from "@/components/account-menu";
 import { Icon } from "@/components/icon";
@@ -16,8 +17,20 @@ import type { AdminAccess } from "@/lib/permissions";
  * The frame every หลังบ้าน page sits in, after next.js-shop's back office: a fixed menu on the left on a
  * desktop, and on a phone or tablet a top bar whose button slides the same menu in as a drawer.
  */
-export function AdminShell({ admin, access, children }: { admin: { name: string; email: string }; access: AdminAccess; children: React.ReactNode }) {
+export function AdminShell(props: { admin: { name: string; email: string }; access: AdminAccess; children: React.ReactNode }) {
+  return (
+    <BadgesProvider>
+      <Shell {...props} />
+    </BadgesProvider>
+  );
+}
+
+function Shell({ admin, access, children }: { admin: { name: string; email: string }; access: AdminAccess; children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
+  // Work waiting (red counts): on the menu links, and as a dot on the phone's menu button while the menu is hidden
+  const { links: waiting } = useBadges();
+  const nav = navFor(access);
+  const anyWaiting = nav.some((group) => group.links.some((link) => waiting[link.href]));
   const pathname = usePathname();
   const signOut = useSignOut();
   // /admin is only the overview; any other link also owns the pages under it
@@ -44,7 +57,7 @@ export function AdminShell({ admin, access, children }: { admin: { name: string;
         </div>
 
         <nav aria-label="เมนูหลังบ้าน" className="min-h-0 flex-1 overflow-y-auto px-2.5 py-3">
-          {navFor(access).map((group) => (
+          {nav.map((group) => (
             <div key={group.label} className="mb-2 last:mb-0">
               <p className="px-2 py-1.5 text-2xs font-medium tracking-[0.16em] text-muted-foreground uppercase">{group.label}</p>
               <ul className="mt-0.5 space-y-0.5">
@@ -62,6 +75,7 @@ export function AdminShell({ admin, access, children }: { admin: { name: string;
                       >
                         <Icon icon={link.icon} className="size-4 shrink-0" />
                         <span className="min-w-0 flex-1 truncate">{link.label}</span>
+                        <CountBadge count={waiting[link.href]} label={link.href === "/admin/payments" ? "สลิปรอตรวจ" : link.href === "/admin/events" ? "พัสดุรอจัดส่ง" : "รอดำเนินการ"} />
                       </Link>
                     </li>
                   );
@@ -96,8 +110,9 @@ export function AdminShell({ admin, access, children }: { admin: { name: string;
 
       <div className="flex min-w-0 flex-1 flex-col lg:pl-64">
         <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b border-border bg-background/85 px-3 backdrop-blur sm:px-5 lg:hidden">
-          <button type="button" onClick={() => setOpen(true)} aria-label="เปิดเมนู" aria-expanded={open} className="text-foreground">
+          <button type="button" onClick={() => setOpen(true)} aria-label={anyWaiting ? "เปิดเมนู (มีงานรอดำเนินการ)" : "เปิดเมนู"} aria-expanded={open} className="relative text-foreground">
             <Icon icon={Menu01Icon} className="size-5" />
+            {anyWaiting && <span aria-hidden="true" className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-red-600 ring-2 ring-background" />}
           </button>
           <span className="truncate text-sm font-semibold text-foreground">หลังบ้าน · JoinTix</span>
         </header>

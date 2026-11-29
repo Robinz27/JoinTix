@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { del, get, put } from "@vercel/blob";
 import sharp from "sharp";
 
 // Pictures หลังบ้าน uploads (event posters), kept by the site itself the way next.js-shop does it
@@ -9,8 +10,11 @@ import sharp from "sharp";
 // /uploads/images/<folder>/<file>.webp, with a year-long cache because a path never changes what it shows.
 // Server only.
 //
-// The files live on the machine that runs the site. The database is shared, so a poster uploaded on one
-// computer shows as missing on another's `npm run dev` (HANDOFF section 3).
+// Where the bytes go: with BLOB_READ_WRITE_TOKEN set (Vercel, or a local .env.local pointing at the same store) they
+// go to Vercel Blob as **private** blobs at images/<folder>/<file>.webp, and the site still serves them itself
+// through the same routes, so the paths kept in the database never change and a slip is never reachable by URL.
+// Without the token they go to the disk of the machine that runs the site (fine for `npm run dev`; a poster
+// uploaded on one computer then shows as missing on another's, and Vercel's disk isn't kept at all).
 
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 const PUBLIC_ROOT = "/uploads/images";
@@ -21,6 +25,8 @@ const BOXES = {
   posters: { width: 1200, height: 1500, quality: 85 },
   // More pictures of an event (stage, venue, seating plan): any shape, opened full size in the lightbox
   gallery: { width: 1600, height: 1600, quality: 85 },
+  // The home page's sliding banners (lib/banners.ts): 5:2, shown up to the page's full width on large screens
+  banners: { width: 2000, height: 800, quality: 85 },
   // Merchandise pictures: a small square on the event page
   merch: { width: 800, height: 800, quality: 85 },
   // Transfer slips (checkout, the top-up desk): tall phone screenshots, readable when zoomed. Private, see below
@@ -70,9 +76,13 @@ export async function saveUploadedImage(file: File, folder: UploadFolder): Promi
 
   const name = `${randomBytes(12).toString("hex")}_${Math.floor(Date.now() / 1000)}.webp`;
   try {
-    const dir = path.join(uploadRoot(), "images", folder);
-    await mkdir(dir, { recursive: true });
-    await writeFile(path.join(dir, name), image);
+    if (blobStore()) {
+      await put(`images/${folder}/${name}`, image, { access: "private", contentType: "image/webp", addRandomSuffix: false });
+    } else {
+      const dir = path.join(uploadRoot(), "images", folder);
+      await mkdir(dir, { recursive: true });
+      await writeFile(path.join(dir, name), image);
+    }
   } catch (e) {
     console.error("[uploads] save failed", e);
     return { ok: false, error: "บันทึกรูปไม่สำเร็จ ลองใหม่อีกครั้ง" };
@@ -87,21 +97,36 @@ export const isUploadPath = (publicPath: string) => publicPath.startsWith(`${PUB
 export async function deleteUploadedImage(publicPath: string): Promise<void> {
   const segments = segmentsOf(publicPath);
   if (!segments) return;
-  await unlink(path.join(uploadRoot(), ...segments)).catch(() => {});
+  if (blobStore()) await del(segments.join("/")).catch((e) => console.error("[uploads] delete failed", e));
+  else await unlink(path.join(uploadRoot(), ...segments)).catch(() => {});
 }
 
 /** An uploaded picture's bytes for the /uploads route, or null for anything that isn't one (or is private) */
 export async function readUpload(segments: string[]): Promise<Buffer | null> {
   if (!validSegments(segments) || PRIVATE.has(segments[1])) return null;
-  return readFile(path.join(uploadRoot(), ...segments)).catch(() => null);
+  return readStored(segments);
 }
 
 /** A private picture (a slip) by its stored path, for a route that has already checked who may see it */
 export async function readPrivateUpload(publicPath: string): Promise<Buffer | null> {
   const segments = segmentsOf(publicPath);
   if (!segments || !PRIVATE.has(segments[1])) return null;
-  return readFile(path.join(uploadRoot(), ...segments)).catch(() => null);
+  return readStored(segments);
 }
+
+async function readStored(segments: string[]): Promise<Buffer | null> {
+  if (!blobStore()) return readFile(path.join(uploadRoot(), ...segments)).catch(() => null);
+  try {
+    const found = await get(segments.join("/"), { access: "private" });
+    if (!found || found.statusCode !== 200) return null;
+    return Buffer.from(await new Response(found.stream).arrayBuffer());
+  } catch (e) {
+    console.error("[uploads] read failed", e);
+    return null;
+  }
+}
+
+const blobStore = () => Boolean(process.env.BLOB_READ_WRITE_TOKEN?.trim());
 
 function segmentsOf(publicPath: string) {
   if (!isUploadPath(publicPath)) return null;
@@ -114,7 +139,8 @@ function validSegments(segments: string[]) {
   return (
     segments.length === 3 &&
     segments[0] === "images" &&
-    segments[1] in BOXES &&
+    // Own keys only: `in` would also say yes to "constructor" or "toString"
+    Object.hasOwn(BOXES, segments[1]) &&
     /^[a-f0-9]+_\d+\.webp$/.test(segments[2])
   );
 }

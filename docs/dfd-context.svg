@@ -1,0 +1,136 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1700 1140" width="1700" height="1140" font-family="'Noto Sans Thai','Sarabun','Leelawadee UI',Tahoma,sans-serif">
+  <!-- JoinTix data flow diagram, context level. Edit by hand; docs/dfd.md explains each flow. -->
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#111"/>
+    </marker>
+    <style>
+      .flow { stroke: #111; stroke-width: 1.8; fill: none; marker-end: url(#arrow); }
+      .entity { fill: #f4f4f5; stroke: #111; stroke-width: 2; }
+      .ename { font-size: 19px; font-weight: 700; fill: #111; }
+      .esub { font-size: 13px; fill: #555; }
+      .label { font-size: 14px; fill: #222; }
+      .title { font-size: 26px; font-weight: 700; fill: #111; }
+      .note { font-size: 13px; fill: #666; }
+    </style>
+  </defs>
+
+  <rect width="1700" height="1140" fill="#fff"/>
+  <text x="40" y="52" class="title">Context Diagram — JoinTix</text>
+  <text x="40" y="78" class="note">ระบบขายบัตรอีเวนต์ / งานเลี้ยงรุ่น · สี่เหลี่ยม = บุคคล/ระบบภายนอก · วงกลม = ระบบ · ลูกศร = ข้อมูลที่ไหล</text>
+
+  <!-- The system -->
+  <circle cx="850" cy="560" r="150" fill="#111"/>
+  <text x="850" y="530" text-anchor="middle" font-size="18" fill="#bbb">0</text>
+  <text x="850" y="565" text-anchor="middle" font-size="28" font-weight="700" fill="#fff">JoinTix</text>
+  <text x="850" y="595" text-anchor="middle" font-size="15" fill="#ddd">ระบบขายบัตรอีเวนต์</text>
+
+  <!-- E1 Customer (left) -->
+  <rect x="40" y="500" width="240" height="120" rx="6" class="entity"/>
+  <text x="160" y="552" text-anchor="middle" class="ename">ลูกค้า</text>
+  <text x="160" y="576" text-anchor="middle" class="esub">ผู้ซื้อบัตร / สินค้า</text>
+  <line x1="280" y1="530" x2="702" y2="530" class="flow"/>
+  <line x1="702" y1="590" x2="282" y2="590" class="flow"/>
+  <text text-anchor="middle" class="label">
+    <tspan x="490" y="420">ข้อมูลสมัครสมาชิก / เข้าสู่ระบบ</tspan>
+    <tspan x="490" y="440">รหัสยืนยันอีเมล (OTP)</tspan>
+    <tspan x="490" y="460">คำสั่งซื้อบัตร / สินค้า</tspan>
+    <tspan x="490" y="480">ชื่อ-อีเมลผู้เข้างาน, ที่อยู่จัดส่ง</tspan>
+    <tspan x="490" y="500">รูปสลิปโอนเงิน (คอม / มือถือ)</tspan>
+    <tspan x="490" y="520">QR บัตร (ยื่นให้ร้านค้า)</tspan>
+  </text>
+  <text text-anchor="middle" class="label">
+    <tspan x="490" y="614">ข้อมูลอีเวนต์ / ผลค้นหา</tspan>
+    <tspan x="490" y="634">QR พร้อมเพย์ + ยอดที่ต้องชำระ</tspan>
+    <tspan x="490" y="654">สถานะคำสั่งซื้อ / ผลตรวจสลิป</tspan>
+    <tspan x="490" y="674">บัตร QR + ยอดโทเคนแต่ละใบ</tspan>
+    <tspan x="490" y="694">สถานะพัสดุ / เลขพัสดุ</tspan>
+  </text>
+
+  <!-- E2 Staff (top) -->
+  <rect x="700" y="110" width="300" height="110" rx="6" class="entity"/>
+  <text x="850" y="158" text-anchor="middle" class="ename">ทีมงาน / ผู้ดูแลระบบ</text>
+  <text x="850" y="182" text-anchor="middle" class="esub">Super admin, ผู้จัดงาน, ทีมหน้างาน, ฝ่ายบัญชี</text>
+  <line x1="815" y1="220" x2="815" y2="414" class="flow"/>
+  <line x1="885" y1="414" x2="885" y2="222" class="flow"/>
+  <text text-anchor="end" class="label">
+    <tspan x="800" y="250">ข้อมูลอีเวนต์ โซนบัตร สินค้า</tspan>
+    <tspan x="800" y="270">ร้านค้า แบนเนอร์ โรลและสิทธิ์</tspan>
+    <tspan x="800" y="290">ผลตรวจสลิป (อนุมัติ / ปฏิเสธ)</tspan>
+    <tspan x="800" y="310">QR บัตรที่สแกนที่ประตู</tspan>
+    <tspan x="800" y="330">เงินเติมโทเคน / ปรับยอด</tspan>
+    <tspan x="800" y="350">ขนส่ง + เลขพัสดุ</tspan>
+  </text>
+  <text text-anchor="start" class="label">
+    <tspan x="900" y="250">คิวสลิปรอตรวจ</tspan>
+    <tspan x="900" y="270">ผลสแกนบัตร (ผ่าน / ใช้แล้ว / ผิดงาน)</tspan>
+    <tspan x="900" y="290">รายงานรายรับ + ไฟล์ CSV</tspan>
+    <tspan x="900" y="310">รายชื่อผู้ลงทะเบียน / ผู้เข้างาน</tspan>
+    <tspan x="900" y="330">ประวัติการใช้งาน (audit log)</tspan>
+  </text>
+
+  <!-- E3 Shops (right) -->
+  <rect x="1420" y="500" width="240" height="120" rx="6" class="entity"/>
+  <text x="1540" y="552" text-anchor="middle" class="ename">ร้านค้าในงาน</text>
+  <text x="1540" y="576" text-anchor="middle" class="esub">เจ้าของร้าน / พนักงาน</text>
+  <line x1="1420" y1="530" x2="998" y2="530" class="flow"/>
+  <line x1="998" y1="590" x2="1418" y2="590" class="flow"/>
+  <text text-anchor="middle" class="label">
+    <tspan x="1210" y="480">จำนวนโทเคนต่อเมนู</tspan>
+    <tspan x="1210" y="500">QR บัตรลูกค้า + รายการที่ขาย</tspan>
+    <tspan x="1210" y="520">ยกเลิกรายการขาย</tspan>
+  </text>
+  <text text-anchor="middle" class="label">
+    <tspan x="1210" y="614">ผลตัดโทเคน / ยอดคงเหลือ</tspan>
+    <tspan x="1210" y="634">ยอดขายและยอดที่ร้านจะได้รับ</tspan>
+  </text>
+
+  <!-- E4 Email provider (bottom left) -->
+  <rect x="130" y="960" width="300" height="110" rx="6" class="entity"/>
+  <text x="280" y="1008" text-anchor="middle" class="ename">ผู้ให้บริการอีเมล</text>
+  <text x="280" y="1032" text-anchor="middle" class="esub">Gmail SMTP / Resend</text>
+  <line x1="724" y1="642" x2="334" y2="960" class="flow"/>
+  <line x1="385" y1="960" x2="744" y2="667" class="flow"/>
+  <text text-anchor="end" class="label">
+    <tspan x="482" y="760">ลิงก์ / รหัสยืนยันอีเมล</tspan>
+    <tspan x="482" y="780">ลิงก์ตั้งรหัสผ่านใหม่</tspan>
+    <tspan x="482" y="800">อีเมลบัตร QR ถึงผู้ซื้อ</tspan>
+    <tspan x="482" y="820">และผู้เข้างานแต่ละคน</tspan>
+  </text>
+  <text text-anchor="start" class="label">
+    <tspan x="585" y="880">ผลการส่งอีเมล</tspan>
+  </text>
+
+  <!-- E5 Google Maps (bottom centre) -->
+  <rect x="730" y="960" width="240" height="110" rx="6" class="entity"/>
+  <text x="850" y="1008" text-anchor="middle" class="ename">Google Maps</text>
+  <text x="850" y="1032" text-anchor="middle" class="esub">แผนที่สถานที่จัดงาน</text>
+  <line x1="815" y1="706" x2="815" y2="958" class="flow"/>
+  <line x1="885" y1="960" x2="885" y2="708" class="flow"/>
+  <text text-anchor="end" class="label">
+    <tspan x="800" y="820">ลิงก์สั้น</tspan>
+    <tspan x="800" y="840">Google Maps</tspan>
+  </text>
+  <text text-anchor="start" class="label">
+    <tspan x="900" y="820">ลิงก์เต็มที่มี</tspan>
+    <tspan x="900" y="840">พิกัดสถานที่</tspan>
+  </text>
+
+  <!-- E6 Slip2Go (bottom right) -->
+  <rect x="1270" y="960" width="300" height="110" rx="6" class="entity"/>
+  <text x="1420" y="1008" text-anchor="middle" class="ename">Slip2Go</text>
+  <text x="1420" y="1032" text-anchor="middle" class="esub">บริการตรวจสลิปโอนเงิน</text>
+  <line x1="976" y1="642" x2="1366" y2="960" class="flow"/>
+  <line x1="1315" y1="960" x2="956" y2="667" class="flow"/>
+  <text text-anchor="start" class="label">
+    <tspan x="1200" y="760">ข้อมูล QR บนสลิป</tspan>
+    <tspan x="1200" y="780">(รหัสสลิปที่อ่านได้)</tspan>
+  </text>
+  <text text-anchor="end" class="label">
+    <tspan x="1115" y="870">ผลตรวจสลิป</tspan>
+    <tspan x="1115" y="890">(ยอด บัญชีผู้รับ</tspan>
+    <tspan x="1115" y="910">เลขอ้างอิง / สลิปปลอม)</tspan>
+  </text>
+
+  <text x="40" y="1115" class="note">ฐานข้อมูล Neon (PostgreSQL), Upstash Redis และที่เก็บรูปเป็นส่วนภายในระบบ จึงไม่แสดงใน Context Diagram (ดู Level 0) · การโอนเงินเกิดในแอปธนาคารของลูกค้า ระบบรับแค่สลิป</text>
+</svg>

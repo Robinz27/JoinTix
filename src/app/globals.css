@@ -85,6 +85,16 @@ body {
   color: var(--foreground);
 }
 
+/* Browsers give <fieldset> min-width: min-content, so a row inside one (the zone list in the ticket box) pushed a
+   280px phone's page sideways instead of wrapping. Let fieldsets shrink like any other box. Long unbroken words
+   (an email, a URL, "Bird)") wrap rather than stick out. */
+fieldset {
+  min-width: 0;
+}
+body {
+  overflow-wrap: break-word;
+}
+
 ::selection {
   background: color-mix(in srgb, var(--foreground) 25%, transparent);
 }

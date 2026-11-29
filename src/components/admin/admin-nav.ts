@@ -4,6 +4,7 @@ import {
   Coins01Icon,
   Invoice03Icon,
   DashboardSquare01Icon,
+  Image01Icon,
   QrCode01Icon,
   SearchList01Icon,
   ShieldKeyIcon,
@@ -34,6 +35,7 @@ export const ADMIN_NAV: AdminGroup[] = [
     label: "จัดการ",
     links: [
       { href: "/admin/events", label: "อีเวนต์", icon: Calendar03Icon, needs: ["events.manage"] },
+      { href: "/admin/banners", label: "แบนเนอร์หน้าแรก", icon: Image01Icon, needs: ["banners.manage"] },
       { href: "/admin/attendees", label: "ผู้ลงทะเบียน", icon: SearchList01Icon, needs: ["attendees.view"] },
       { href: "/admin/payments", label: "ตรวจสลิป", icon: Invoice03Icon, needs: ["payments.review"] },
       { href: "/admin/shops", label: "ร้านค้า", icon: Store01Icon, needs: ["shops.manage"] },

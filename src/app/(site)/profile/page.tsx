@@ -67,9 +67,12 @@ async function Profile({ searchParams }: Pick<PageProps<"/profile">, "searchPara
             <Row icon={Call02Icon} label="เบอร์โทร">
               {user.phone}
             </Row>
-            <Row icon={UserCircleIcon} label="รุ่น">
-              {(user as { cohort?: string }).cohort || <span className="text-muted-foreground">ไม่ได้ระบุ</span>}
-            </Row>
+            {/* รุ่น is no longer asked at sign-up (the site isn't only for reunions); shown only when staff filled it in */}
+            {(user as { cohort?: string }).cohort && (
+              <Row icon={UserCircleIcon} label="รุ่น">
+                {(user as { cohort?: string }).cohort}
+              </Row>
+            )}
             <Row icon={Calendar03Icon} label="สมัครเมื่อ">
               {dateFormat.format(user.createdAt)}
             </Row>
